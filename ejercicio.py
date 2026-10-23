@@ -1,202 +1,197 @@
 #!/usr/bin/env python3
 """
 ejercicio.py
-Greedy CVRP runner for Farmatodo demo (mirrors the web app heuristic).
+Heurística CVRP multi-depósito (misma lógica que la web en main.js).
 
-Behavior:
-- Loads instance from `data.json` if present (export from web UI), otherwise uses built-in defaults.
-- Enforces minimum demand per client = 200 kg and minimum vehicle capacity = 22000 kg.
-- Assigns each client to the nearest depot (Haversine distance).
-- For each depot, runs a greedy nearest-customer heuristic using ONE vehicle per depot.
-- Writes `resultado_rutas.txt` with a human-readable summary.
+1. Asignación con capacidad: los clientes, del más cercano a su almacén al más lejano, van al
+   almacén más cercano que todavía tenga capacidad. Si ninguno la tiene, quedan sin atender.
+2. Por cada almacén, un vehículo construye su ruta con el vecino más cercano.
+3. Cada ruta se mejora con 2-opt.
 
-This script is intended to reproduce the same route assignment shown in the web visualizer.
+Uso:
+- Sin argumentos usa la instancia de ejemplo (la misma que trae la web).
+- Si existe `data.json` (botón "Descargar data.json" en la web), lo carga, recalcula las rutas
+  desde cero y las compara con las que calculó la web.
+- Escribe el resultado en `resultado_rutas.txt`.
 """
 import json
 import math
-import os
 from pathlib import Path
+
+VEHICLE_CAPACITY = 22000  # kg por vehículo
+MIN_DEMAND = 200          # kg mínimos por cliente (regla del negocio)
+
+# Instancia de ejemplo: 3 almacenes y 6 clientes en Chacao, Caracas (igual que en main.js)
+DEFAULT_NODES = {
+    "1": {"name": "Almacén Norte", "demand": 0, "lat": 10.497589, "lon": -66.854268, "depot": True, "vehicles": 1},
+    "2": {"name": "Almacén Sur", "demand": 0, "lat": 10.493485, "lon": -66.852718, "depot": True, "vehicles": 1},
+    "3": {"name": "Almacén Este", "demand": 0, "lat": 10.495806, "lon": -66.851714, "depot": True, "vehicles": 1},
+    "10": {"name": "Cliente 10", "demand": 200, "lat": 10.500895, "lon": -66.851329},
+    "11": {"name": "Cliente 11", "demand": 220, "lat": 10.501630, "lon": -66.856064},
+    "12": {"name": "Cliente 12", "demand": 250, "lat": 10.499671, "lon": -66.853574},
+    "13": {"name": "Cliente 13", "demand": 200, "lat": 10.492441, "lon": -66.856390},
+    "14": {"name": "Cliente 14", "demand": 210, "lat": 10.494455, "lon": -66.855316},
+    "15": {"name": "Cliente 15", "demand": 200, "lat": 10.497969, "lon": -66.849791},
+}
 
 
 def haversine_km(a, b):
-    # a,b: (lat, lon) in degrees
+    # a, b: (lat, lon) en grados
     lat1, lon1 = math.radians(a[0]), math.radians(a[1])
     lat2, lon2 = math.radians(b[0]), math.radians(b[1])
     dlat = lat2 - lat1
     dlon = lon2 - lon1
-    R = 6371.0
-    hav = math.sin(dlat/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin(dlon/2)**2
-    return 2 * R * math.asin(math.sqrt(hav))
+    hav = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(hav))
 
 
-def load_data(path=None):
-    # try data.json exported from web UI
-    if path:
-        p = Path(path)
-        if p.exists():
-            return json.loads(p.read_text())
-    # default data: use the JSON instance provided by the user (compact test case)
-    data = {
-        "totalDistance": 2.754661170184616,
-        "status": "Heuristic",
-        "nodes": {
-            "1": {"name": "Almacén Norte", "demand": 0, "E": 0, "L": 1440, "lat": 40.44528933211498, "lon": -3.6955678224704815, "depot": True, "vehicles": 1},
-            "2": {"name": "Almacén Sur", "demand": 0, "E": 0, "L": 1440, "lat": 40.44118520927391, "lon": -3.6940182715253753, "depot": True, "vehicles": 1},
-            "3": {"name": "Almacén Este", "demand": 0, "E": 0, "L": 1440, "lat": 40.443506084379536, "lon": -3.693013713679337, "depot": True, "vehicles": 1},
-            "10": {"name": "Cliente 10", "demand": 200, "E": 0, "L": 480, "lat": 40.44859519461797, "lon": -3.6926292780233725},
-            "11": {"name": "Cliente 11", "demand": 220, "E": 0, "L": 480, "lat": 40.44932983072975, "lon": -3.697363599788293},
-            "12": {"name": "Cliente 12", "demand": 250, "E": 0, "L": 480, "lat": 40.447370801098344, "lon": -3.6948739997874047},
-            "13": {"name": "Cliente 13", "demand": 200, "E": 0, "L": 480, "lat": 40.440141139987915, "lon": -3.6976901048825503},
-            "14": {"name": "Cliente 14", "demand": 210, "E": 0, "L": 480, "lat": 40.44215512692083, "lon": -3.696616266836483},
-            "15": {"name": "Cliente", "demand": 200, "E": 0, "L": 480, "lat": 40.44566918127527, "lon": -3.691091197295794}
-        },
-        "routes": {
-            "1": {"sequence": [1, 12, 10, 11, 1], "demand": 670, "distance": 1.355614079477195, "depot": 1, "vehicleIdx": 0, "capacity": 22000},
-            "2": {"sequence": [2, 14, 13, 2], "demand": 410, "distance": 0.8182880438967184, "depot": 2, "vehicleIdx": 0, "capacity": 22000},
-            "3": {"sequence": [3, 15, 3], "demand": 200, "distance": 0.5807590468107028, "depot": 3, "vehicleIdx": 0, "capacity": 22000}
-        }
-    }
-    return data
+def route_length(seq, coords):
+    return sum(haversine_km(coords[seq[i]], coords[seq[i + 1]]) for i in range(len(seq) - 1))
 
 
-def greedy_multidepot(data, vehicle_capacity=22000):
-    nodes = data.get('nodes', {})
-    # separate depots and customers
-    depots = {int(k): v for k, v in nodes.items() if v.get('depot')}
-    customers = {int(k): v for k, v in nodes.items() if not v.get('depot')}
+def two_opt(seq, coords):
+    """Invierte tramos de la ruta mientras eso la acorte. El almacén queda fijo al inicio y al final."""
+    route = list(seq)
 
-    # enforce minimum demand 200 kg
-    for cid, c in customers.items():
-        if (c.get('demand') or 0) < 200:
-            c['demand'] = 200
+    def d(a, b):
+        return haversine_km(coords[route[a]], coords[route[b]])
 
-    coords = {}
-    for k, v in nodes.items():
-        coords[int(k)] = (v['lat'], v['lon'])
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, len(route) - 2):
+            for k in range(i + 1, len(route) - 1):
+                # Cambiar los arcos (i-1, i) y (k, k+1) por (i-1, k) y (i, k+1)
+                delta = d(i - 1, k) + d(i, k + 1) - d(i - 1, i) - d(k, k + 1)
+                if delta < -1e-12:
+                    route[i:k + 1] = reversed(route[i:k + 1])
+                    improved = True
+    return route
 
-    # assign each customer to nearest depot
-    customers_by_depot = {d: [] for d in depots.keys()}
-    for cid in customers.keys():
-        best = None
-        bestd = float('inf')
-        for did in depots.keys():
-            d = haversine_km(coords[cid], coords[did])
-            if d < bestd:
-                bestd = d
-                best = did
-        customers_by_depot[best].append(cid)
 
-    served = set()
+def greedy_multidepot(nodes, vehicle_capacity=VEHICLE_CAPACITY):
+    depot_ids = [k for k, v in nodes.items() if v.get("depot")]
+    customer_ids = [k for k, v in nodes.items() if not v.get("depot")]
+    coords = {k: (v["lat"], v["lon"]) for k, v in nodes.items()}
+
+    adjusted = []
+    for c in customer_ids:
+        if (nodes[c].get("demand") or 0) < MIN_DEMAND:
+            nodes[c]["demand"] = MIN_DEMAND
+            adjusted.append(c)
+    demands = {c: nodes[c]["demand"] for c in customer_ids}
+
+    # 1) Asignación con capacidad
+    capacity_left = {d: (nodes[d].get("vehicles") or 1) * vehicle_capacity for d in depot_ids}
+
+    def nearest_distance(c):
+        return min(haversine_km(coords[c], coords[d]) for d in depot_ids)
+
+    order = sorted(customer_ids, key=lambda c: (nearest_distance(c), int(c)))
+    customers_by_depot = {d: [] for d in depot_ids}
+    unserved = []
+    for c in order:
+        candidates = sorted(
+            (d for d in depot_ids if capacity_left[d] >= demands[c]),
+            key=lambda d: (haversine_km(coords[c], coords[d]), int(d)),
+        )
+        if not candidates:
+            unserved.append(c)
+            continue
+        customers_by_depot[candidates[0]].append(c)
+        capacity_left[candidates[0]] -= demands[c]
+
+    # 2) y 3) Rutas: vecino más cercano + 2-opt (1 vehículo por almacén)
     routes = []
-    total_km = 0.0
-
-    # one vehicle per depot (business rule)
-    for did, assigned in customers_by_depot.items():
-        # vehicles_for_depot = depots[did].get('vehicles', 1)  # ignore, single vehicle
-        vehicle_count = 1
-        for v in range(vehicle_count):
-            cur = did
-            load = 0
-            seq = [did]
-            while True:
-                best = None
-                bestd = float('inf')
-                for cid in assigned:
-                    if cid in served:
-                        continue
-                    demand = customers[cid].get('demand', 0)
-                    if demand > (vehicle_capacity - load):
-                        continue
-                    d = haversine_km(coords[cur], coords[cid])
-                    if d < bestd:
-                        bestd = d
-                        best = cid
-                if best is None:
-                    break
-                seq.append(best)
-                load += customers[best].get('demand', 0)
-                served.add(best)
-                cur = best
-            seq.append(did)
-            # compute distance
-            rd = 0.0
-            for i in range(len(seq)-1):
-                rd += haversine_km(coords[seq[i]], coords[seq[i+1]])
-            routes.append({
-                'depot': did,
-                'sequence': seq,
-                'demand': load,
-                'distance': rd,
-                'capacity': vehicle_capacity
-            })
-            total_km += rd
-
-    return routes, total_km
+    for d in depot_ids:
+        pending = set(customers_by_depot[d])
+        cur, load, seq = d, 0, [d]
+        while pending:
+            best = min(pending, key=lambda c: (haversine_km(coords[cur], coords[c]), int(c)))
+            seq.append(best)
+            load += demands[best]
+            pending.remove(best)
+            cur = best
+        seq.append(d)
+        greedy_distance = route_length(seq, coords)
+        improved = two_opt(seq, coords)
+        routes.append({
+            "depot": int(d),
+            "sequence": [int(n) for n in improved],
+            "demand": load,
+            "distance": route_length(improved, coords),
+            "greedy_distance": greedy_distance,
+            "capacity": vehicle_capacity,
+        })
+    return routes, [int(c) for c in unserved], [int(c) for c in adjusted]
 
 
-def format_results(routes, total_km, nodes):
-    lines = []
-    lines.append(f"Status: Heuristic | Dist(total): {total_km:.3f} km")
-    # group by depot
-    by_depot = {}
+def format_results(routes, unserved, nodes):
+    total = sum(r["distance"] for r in routes)
+    greedy = sum(r["greedy_distance"] for r in routes)
+    lines = [f"Status: Heuristic | Dist(total): {total:.3f} km | Greedy sin 2-opt: {greedy:.3f} km"]
+    for idx, r in enumerate(routes, start=1):
+        depot = nodes[str(r["depot"])]
+        lines.append(f"\nAlmacén {r['depot']} - {depot['name']} | Salida: {r['demand']}kg / Cap: {r['capacity']}kg")
+        parts = [f"D{n}" if nodes[str(n)].get("depot") else f"N{n}(d={nodes[str(n)]['demand']})" for n in r["sequence"]]
+        lines.append(f"  Vehículo 1: {' -> '.join(parts)} | Carga: {r['demand']} / Cap:{r['capacity']} | Dist: {r['distance']:.3f} km")
+    if unserved:
+        lines.append("\nClientes sin atender (no caben en ningún almacén con capacidad disponible):")
+        for c in unserved:
+            n = nodes[str(c)]
+            lines.append(f"  N{c} - {n['name']} ({n['demand']} kg)")
+    return "\n".join(lines)
+
+
+def compare_with_web(routes, web_routes):
+    """Compara las rutas calculadas aquí con las que trae data.json desde la web."""
+    web = {int(r["depot"]): r for r in web_routes.values()}
+    differences = []
     for r in routes:
-        by_depot.setdefault(r['depot'], []).append(r)
-    for did, rs in by_depot.items():
-        depot_name = nodes.get(str(did), {}).get('name', '')
-        total_d = sum(r['demand'] for r in rs)
-        cap = rs[0].get('capacity', 0) * 1  # one vehicle
-        lines.append(f"\nAlmacén {did} - {depot_name} | Salida: {total_d}kg / Cap: {cap}kg")
-        for idx, r in enumerate(rs, start=1):
-            seqparts = []
-            for nid in r['sequence']:
-                n = nodes.get(str(nid), {})
-                if n.get('depot'):
-                    seqparts.append(f"D{nid}")
-                else:
-                    seqparts.append(f"N{nid}(d={n.get('demand',0)})")
-            lines.append(f"  Vehículo {idx}: {' -> '.join(seqparts)} | Carga: {r['demand']} / Cap:{r['capacity']} | Dist: {r['distance']:.3f} km")
-    return '\n'.join(lines)
+        w = web.get(r["depot"])
+        if w is None:
+            differences.append(f"La web no trae ruta para el almacén {r['depot']}")
+        elif list(w["sequence"]) != r["sequence"]:
+            differences.append(f"Almacén {r['depot']}: Python {r['sequence']} / web {w['sequence']}")
+        elif abs(w["distance"] - r["distance"]) > 1e-6:
+            differences.append(f"Almacén {r['depot']}: distancia {r['distance']:.6f} km / web {w['distance']:.6f} km")
+    return differences
 
 
 def main():
-    # try to load data.json exported from web
-    data_file = Path('data.json')
+    data_file = Path("data.json")
     data = None
     if data_file.exists():
         try:
-            data = json.loads(data_file.read_text())
-            print('Loaded instance from data.json')
-        except Exception as e:
-            print('Failed to load data.json, using defaults:', e)
+            data = json.loads(data_file.read_text(encoding="utf-8"))
+            print("Instancia cargada desde data.json")
+        except (OSError, ValueError) as e:
+            print("No se pudo leer data.json, se usa la instancia de ejemplo:", e)
     if data is None:
-        data = load_data()
+        data = {"nodes": json.loads(json.dumps(DEFAULT_NODES))}
 
-    vehicle_capacity = 22000
-    # If the loaded JSON already contains precomputed routes, prefer them (paridad exacta)
-    if data.get('routes'):
-        routes_raw = data.get('routes', {})
-        routes = []
-        total_km = float(data.get('totalDistance') or 0.0)
-        for key in sorted(routes_raw, key=lambda k: int(k)):
-            r = routes_raw[key]
-            routes.append({
-                'depot': int(r.get('depot')) if r.get('depot') is not None else None,
-                'sequence': r.get('sequence', []),
-                'demand': r.get('demand', 0),
-                'distance': r.get('distance', 0.0),
-                'capacity': r.get('capacity', vehicle_capacity)
-            })
-    else:
-        routes, total_km = greedy_multidepot(data, vehicle_capacity)
+    nodes = data["nodes"]
+    capacity = VEHICLE_CAPACITY
+    if data.get("routes"):
+        capacity = next(iter(data["routes"].values())).get("capacity", VEHICLE_CAPACITY)
 
-    out = format_results(routes, total_km, data.get('nodes', {}))
+    routes, unserved, adjusted = greedy_multidepot(nodes, capacity)
+    if adjusted:
+        print(f"Se subió a {MIN_DEMAND} kg la demanda de: {', '.join('N' + str(c) for c in adjusted)}")
+
+    out = format_results(routes, unserved, nodes)
     print(out)
 
-    # write to resultado_rutas.txt
-    out_path = Path('resultado_rutas.txt')
-    out_path.write_text(out)
-    print('\nResultado guardado en:', out_path.resolve())
+    if data.get("routes"):
+        differences = compare_with_web(routes, data["routes"])
+        print("\nComparación con la web:", "las rutas coinciden." if not differences else "hay diferencias.")
+        for line in differences:
+            print("  " + line)
+
+    out_path = Path("resultado_rutas.txt")
+    out_path.write_text(out + "\n", encoding="utf-8")
+    print("\nResultado guardado en:", out_path.resolve())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

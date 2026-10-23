@@ -1,10 +1,13 @@
-Status: Heuristic | Dist(total): 2.755 km
+Status: Heuristic | Dist(total): 3.897 km | Greedy sin 2-opt: 3.898 km
 
-Almacén 1 - Almacén Norte | Salida: 670kg / Cap: 22000kg
-  Vehículo 1: D1 -> N12(d=250) -> N10(d=200) -> N11(d=220) -> D1 | Carga: 670 / Cap:22000 | Dist: 1.356 km
+AlmacÃ©n 1 - AlmacÃ©n Norte | Salida: 670kg / Cap: 22000kg
+  VehÃ­culo 1: D1 -> N12(d=250) -> N10(d=200) -> N11(d=220) -> D1 | Carga: 670 / Cap:22000 | Dist: 1.539 km
 
-Almacén 2 - Almacén Sur | Salida: 410kg / Cap: 22000kg
-  Vehículo 1: D2 -> N14(d=210) -> N13(d=200) -> D2 | Carga: 410 / Cap:22000 | Dist: 0.818 km
+AlmacÃ©n 2 - AlmacÃ©n Sur | Salida: 610kg / Cap: 22000kg
+  VehÃ­culo 1: D2 -> N19(d=200) -> N13(d=200) -> N14(d=210) -> D2 | Carga: 610 / Cap:22000 | Dist: 0.988 km
 
-Almacén 3 - Almacén Este | Salida: 200kg / Cap: 22000kg
-  Vehículo 1: D3 -> N15(d=200) -> D3 | Carga: 200 / Cap:22000 | Dist: 0.581 km
+AlmacÃ©n 3 - AlmacÃ©n Este | Salida: 600kg / Cap: 22000kg
+  VehÃ­culo 1: D3 -> N18(d=200) -> N15(d=200) -> N16(d=200) -> D3 | Carga: 600 / Cap:22000 | Dist: 1.141 km
+
+AlmacÃ©n 20 - Nuevo AlmacÃ©n | Salida: 200kg / Cap: 22000kg
+  VehÃ­culo 1: D20 -> N17(d=200) -> D20 | Carga: 200 / Cap:22000 | Dist: 0.229 km

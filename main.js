@@ -1,74 +1,40 @@
-// main.js - Interfaz CVRP (cliente-side) - heurística greedy y edición de nodos
+// main.js - Interfaz CVRP (cliente-side) - heurística greedy + 2-opt y edición de nodos
 (function(){
-  // Datos por defecto cargados desde JSON del usuario (instancia proporcionada recientemente)
+  // Instancia por defecto: 3 almacenes y 6 clientes en Chacao, Caracas.
+  // Las rutas no vienen precalculadas: se calculan al abrir la página con la misma heurística que ejercicio.py.
+  const DEFAULT_DEPOTS = {
+    "1": { "name": "Almacén Norte", "demand": 0, "lat": 10.497589, "lon": -66.854268, "depot": true, "vehicles": 1 },
+    "2": { "name": "Almacén Sur", "demand": 0, "lat": 10.493485, "lon": -66.852718, "depot": true, "vehicles": 1 },
+    "3": { "name": "Almacén Este", "demand": 0, "lat": 10.495806, "lon": -66.851714, "depot": true, "vehicles": 1 }
+  };
+  const DEFAULT_CLIENTS = {
+    "10": { "name": "Cliente 10", "demand": 200, "lat": 10.500895, "lon": -66.851329 },
+    "11": { "name": "Cliente 11", "demand": 220, "lat": 10.501630, "lon": -66.856064 },
+    "12": { "name": "Cliente 12", "demand": 250, "lat": 10.499671, "lon": -66.853574 },
+    "13": { "name": "Cliente 13", "demand": 200, "lat": 10.492441, "lon": -66.856390 },
+    "14": { "name": "Cliente 14", "demand": 210, "lat": 10.494455, "lon": -66.855316 },
+    "15": { "name": "Cliente 15", "demand": 200, "lat": 10.497969, "lon": -66.849791 }
+  };
+  const DEFAULT_CENTER = { lat: 10.4966, lon: -66.8530 };
+  const DEFAULT_CAPACITY = 22000;
+  const MIN_DEMAND = 200;
+
   window.OPTIMIZATION_RESULTS = {
-    totalDistance: 2.754661170184616,
+    totalDistance: 0,
     status: 'Heuristic',
-    nodes: {
-      "1": { "name": "Almacén Norte", "demand": 0, "E": 0, "L": 1440, "lat": 40.44528933211498, "lon": -3.6955678224704815, "depot": true, "vehicles": 1 },
-      "2": { "name": "Almacén Sur", "demand": 0, "E": 0, "L": 1440, "lat": 40.44118520927391, "lon": -3.6940182715253753, "depot": true, "vehicles": 1 },
-      "3": { "name": "Almacén Este", "demand": 0, "E": 0, "L": 1440, "lat": 40.443506084379536, "lon": -3.693013713679337, "depot": true, "vehicles": 1 },
-      "10": { "name": "Cliente 10", "demand": 200, "E": 0, "L": 480, "lat": 40.44859519461797, "lon": -3.6926292780233725 },
-      "11": { "name": "Cliente 11", "demand": 220, "E": 0, "L": 480, "lat": 40.44932983072975, "lon": -3.697363599788293 },
-      "12": { "name": "Cliente 12", "demand": 250, "E": 0, "L": 480, "lat": 40.447370801098344, "lon": -3.6948739997874047 },
-      "13": { "name": "Cliente 13", "demand": 200, "E": 0, "L": 480, "lat": 40.440141139987915, "lon": -3.6976901048825503 },
-      "14": { "name": "Cliente 14", "demand": 210, "E": 0, "L": 480, "lat": 40.44215512692083, "lon": -3.696616266836483 },
-      "15": { "name": "Cliente", "demand": 200, "E": 0, "L": 480, "lat": 40.44566918127527, "lon": -3.691091197295794 }
-    },
-    routes: {
-      "1": { "sequence": [1,12,10,11,1], "demand": 670, "distance": 1.355614079477195, "depot": 1, "vehicleIdx": 0, "capacity": 22000 },
-      "2": { "sequence": [2,14,13,2], "demand": 410, "distance": 0.8182880438967184, "depot": 2, "vehicleIdx": 0, "capacity": 22000 },
-      "3": { "sequence": [3,15,3], "demand": 200, "distance": 0.5807590468107028, "depot": 3, "vehicleIdx": 0, "capacity": 22000 }
-    }
+    nodes: JSON.parse(JSON.stringify({ ...DEFAULT_DEPOTS, ...DEFAULT_CLIENTS })),
+    routes: {}
   };
 
   // Copia original para reset
   const ORIGINAL_DATA = JSON.parse(JSON.stringify(window.OPTIMIZATION_RESULTS));
 
-  // contenedor de estado — editingClientId/editingDepotId guardan el ID siendo editado
-  const state = { data: window.OPTIMIZATION_RESULTS, editingClientId: null, editingDepotId: null };
+  // contenedor de estado
+  const state = { data: window.OPTIMIZATION_RESULTS };
 
-  // Helper: modo edición cliente
-  function setClientEditMode(id) {
-    state.editingClientId = id;
-    const btn = document.getElementById('addClientBtn');
-    const cancelBtn = document.getElementById('cancelClientEditBtn');
-    if (btn) { btn.textContent = 'Actualizar Cliente'; btn.classList.remove('bg-brand-500','hover:bg-brand-600'); btn.classList.add('bg-amber-500','hover:bg-amber-600'); }
-    if (cancelBtn) cancelBtn.classList.remove('hidden');
-  }
-  function clearClientEditMode() {
-    state.editingClientId = null;
-    const btn = document.getElementById('addClientBtn');
-    const cancelBtn = document.getElementById('cancelClientEditBtn');
-    if (btn) { btn.textContent = 'Guardar Cliente'; btn.classList.remove('bg-amber-500','hover:bg-amber-600'); btn.classList.add('bg-brand-500','hover:bg-brand-600'); }
-    if (cancelBtn) cancelBtn.classList.add('hidden');
-    ['newName','newDemand','newE','newL','newLat','newLon'].forEach(fid => { const el = document.getElementById(fid); if(el) el.value = el.defaultValue || ''; });
-    document.getElementById('newName').value = '';
-    document.getElementById('newDemand').value = '200';
-    document.getElementById('newE').value = '0';
-    document.getElementById('newL').value = '480';
-    document.getElementById('newLat').value = '';
-    document.getElementById('newLon').value = '';
-  }
-
-  // Helper: modo edición almacén
-  function setDepotEditMode(id) {
-    state.editingDepotId = id;
-    const btn = document.getElementById('addDepotBtn');
-    const cancelBtn = document.getElementById('cancelDepotEditBtn');
-    if (btn) { btn.textContent = 'Actualizar Almacén'; btn.classList.remove('bg-indigo-600','hover:bg-indigo-700'); btn.classList.add('bg-amber-500','hover:bg-amber-600'); }
-    if (cancelBtn) cancelBtn.classList.remove('hidden');
-  }
-  function clearDepotEditMode() {
-    state.editingDepotId = null;
-    const btn = document.getElementById('addDepotBtn');
-    const cancelBtn = document.getElementById('cancelDepotEditBtn');
-    if (btn) { btn.textContent = 'Guardar Almacén'; btn.classList.remove('bg-amber-500','hover:bg-amber-600'); btn.classList.add('bg-indigo-600','hover:bg-indigo-700'); }
-    if (cancelBtn) cancelBtn.classList.add('hidden');
-    document.getElementById('newDepotName').value = '';
-    document.getElementById('newDepotLat').value = '';
-    document.getElementById('newDepotLon').value = '';
-  }
+  // Colores de las rutas: el mapa, las tarjetas y los clientes usan el mismo color por ruta
+  const ROUTE_COLORS = ['#2563eb', '#ea580c', '#0d9488', '#9333ea', '#db2777', '#ca8a04', '#0891b2', '#65a30d', '#dc2626', '#4f46e5'];
+  const routeColor = index => ROUTE_COLORS[index % ROUTE_COLORS.length];
 
   // ID de la ruta destacada en hover
   let hoveredRouteId = null;
@@ -84,86 +50,145 @@
     return 2 * R * Math.asin(Math.sqrt(hav));
   }
 
-  // Recompute greedy — misma lógica que Python greedy_multidepot()
-  function recomputeGreedyFromData(data, _numVehiclesIgnored, vehicleCapacity) {
+  function routeLength(seq, coords) {
+    let total = 0;
+    for (let i = 0; i < seq.length - 1; i++) total += haversine(coords[seq[i]], coords[seq[i + 1]]);
+    return total;
+  }
+
+  // Mejora 2-opt: invierte tramos de la ruta mientras eso la acorte (elimina cruces).
+  // El almacén se queda fijo al inicio y al final.
+  function twoOpt(seq, coords) {
+    const route = seq.slice();
+    const d = (a, b) => haversine(coords[route[a]], coords[route[b]]);
+    let improved = true;
+    while (improved) {
+      improved = false;
+      for (let i = 1; i < route.length - 2; i++) {
+        for (let k = i + 1; k < route.length - 1; k++) {
+          // Cambiar los arcos (i-1, i) y (k, k+1) por (i-1, k) y (i, k+1)
+          const delta = d(i - 1, k) + d(i, k + 1) - d(i - 1, i) - d(k, k + 1);
+          if (delta < -1e-12) {
+            route.splice(i, k - i + 1, ...route.slice(i, k + 1).reverse());
+            improved = true;
+          }
+        }
+      }
+    }
+    return route;
+  }
+
+  // Heurística — misma lógica que Python greedy_multidepot():
+  // 1) Asignación con capacidad: los clientes, del más cercano a su almacén al más lejano, van al
+  //    almacén más cercano que todavía tenga capacidad; si ninguno la tiene, quedan sin atender.
+  // 2) Por cada almacén, un vehículo construye la ruta con el vecino más cercano.
+  // 3) Cada ruta se mejora con 2-opt.
+  function recomputeGreedyFromData(data, vehicleCapacity) {
     const nodes = data.nodes;
-    // FIX: mantener IDs como strings para acceder a nodes consistentemente
     const depotIds = Object.keys(nodes).filter(id => nodes[id].depot);
     const customerIds = Object.keys(nodes).filter(id => !nodes[id].depot);
+    if (!depotIds.length) return { error: 'Agrega al menos un almacén para calcular rutas.' };
 
-    // FIX: construir coords con string keys para evitar mismatch numérico
     const coords = {};
     Object.keys(nodes).forEach(id => { coords[id] = [nodes[id].lat, nodes[id].lon]; });
 
-    // Asegurar demanda mínima por cliente (>=200 kg) — igual que Python
+    // Demanda mínima por cliente (regla del negocio); se informa qué clientes se ajustaron
+    const adjusted = [];
     customerIds.forEach(c => {
-      const n = nodes[c];
-      if (!n) return;
-      if ((n.demand || 0) < 200) { n.demand = 200; }
+      if ((nodes[c].demand || 0) < MIN_DEMAND) { nodes[c].demand = MIN_DEMAND; adjusted.push(c); }
     });
-
     const demands = {};
-    customerIds.forEach(c => { demands[c] = nodes[c].demand || 200; });
+    customerIds.forEach(c => { demands[c] = nodes[c].demand; });
 
-    const totalDemand = customerIds.reduce((s, c) => s + (demands[c] || 0), 0);
-    const totalVehicles = depotIds.reduce((s, d) => s + (nodes[d].vehicles || 0), 0);
-    if (totalDemand > totalVehicles * vehicleCapacity) {
-      return { error: 'La demanda total (' + totalDemand + ' kg) excede la capacidad máxima disponible (' + (totalVehicles * vehicleCapacity) + ' kg).' };
-    }
+    // 1) Asignación con capacidad
+    const capacityLeft = {};
+    depotIds.forEach(d => { capacityLeft[d] = (nodes[d].vehicles || 1) * vehicleCapacity; });
+    const nearestDistance = c => Math.min(...depotIds.map(d => haversine(coords[c], coords[d])));
+    const order = customerIds.slice().sort((a, b) => nearestDistance(a) - nearestDistance(b) || Number(a) - Number(b));
 
-    // Asignar cada cliente al almacén más cercano — igual que Python
     const customersByDepot = {};
     depotIds.forEach(d => { customersByDepot[d] = []; });
-    for (const c of customerIds) {
-      let bestDepot = null, bestD = Infinity;
-      for (const d of depotIds) {
-        const dDist = haversine(coords[c], coords[d]);
-        if (dDist < bestD) { bestD = dDist; bestDepot = d; }
-      }
-      if (bestDepot === null) bestDepot = depotIds[0];
-      customersByDepot[bestDepot].push(c);
+    const unserved = [];
+    for (const c of order) {
+      const candidates = depotIds
+        .filter(d => capacityLeft[d] >= demands[c])
+        .sort((a, b) => haversine(coords[c], coords[a]) - haversine(coords[c], coords[b]) || Number(a) - Number(b));
+      if (!candidates.length) { unserved.push(c); continue; }
+      customersByDepot[candidates[0]].push(c);
+      capacityLeft[candidates[0]] -= demands[c];
     }
 
-    const served = new Set();
+    // 2) y 3) Rutas: vecino más cercano + 2-opt (1 vehículo por almacén)
     const routes = {};
-    let totalKm = 0;
-    let routeCounter = 1;
-
-    // FIX: eliminados los break prematuros que saltaban depots cuando served === total
-    // Para cada almacén, ejecutar greedy sobre los clientes asignados — igual que Python
+    let totalKm = 0, greedyKm = 0, routeCounter = 1;
     for (const depotId of depotIds) {
-      const assignedCustomers = customersByDepot[depotId] || [];
-      const vehiclesForDepot = 1; // 1 vehículo por almacén (regla del negocio)
-      for (let v = 0; v < vehiclesForDepot; v++) {
-        let cur = depotId; // string key
-        let load = 0;
-        const seq = [depotId];
-        while (true) {
-          let best = null, bestD = Infinity;
-          for (const c of assignedCustomers) {
-            if (served.has(c)) continue;
-            if ((demands[c] || 0) > (vehicleCapacity - load)) continue;
-            const d = haversine(coords[cur], coords[c]);
-            if (d < bestD) { bestD = d; best = c; }
-          }
-          if (best === null) break;
-          seq.push(best);
-          load += demands[best] || 0;
-          served.add(best);
-          cur = best;
+      const pending = new Set(customersByDepot[depotId]);
+      let cur = depotId, load = 0;
+      const seq = [depotId];
+      while (pending.size) {
+        let best = null, bestD = Infinity;
+        for (const c of pending) {
+          const d = haversine(coords[cur], coords[c]);
+          if (d < bestD || (d === bestD && Number(c) < Number(best))) { bestD = d; best = c; }
         }
-        seq.push(depotId);
-        // Calcular distancia de la ruta — igual que Python
-        let rd = 0;
-        for (let i = 0; i < seq.length - 1; i++) rd += haversine(coords[seq[i]], coords[seq[i+1]]);
-        // FIX: convertir seq a números para compatibilidad con drawRoutesOnCanvas
-        const seqNums = seq.map(id => Number(id));
-        routes[String(routeCounter)] = { sequence: seqNums, demand: load, distance: rd, depot: Number(depotId), vehicleIdx: v, capacity: vehicleCapacity };
-        totalKm += rd;
-        routeCounter += 1;
+        seq.push(best);
+        load += demands[best];
+        pending.delete(best);
+        cur = best;
       }
+      seq.push(depotId);
+
+      const greedyDistance = routeLength(seq, coords);
+      const improved = twoOpt(seq, coords);
+      const distance = routeLength(improved, coords);
+      routes[String(routeCounter)] = {
+        sequence: improved.map(Number), demand: load, distance, greedyDistance,
+        depot: Number(depotId), vehicleIdx: 0, capacity: vehicleCapacity
+      };
+      totalKm += distance;
+      greedyKm += greedyDistance;
+      routeCounter += 1;
     }
-    return { routes, totalKm };
+    return { routes, totalKm, greedyKm, unserved: unserved.map(Number), adjusted: adjusted.map(Number) };
+  }
+
+  // ── Avisos y confirmaciones con el estilo de la página (en lugar de alert/confirm) ──
+  function notify(message, type = 'info') {
+    const box = document.getElementById('toast');
+    if (!box) return;
+    box.textContent = message;
+    box.dataset.type = type;
+    box.classList.add('visible');
+    clearTimeout(notify.timer);
+    notify.timer = setTimeout(() => box.classList.remove('visible'), 3500);
+  }
+
+  function askConfirm(message, confirmLabel = 'Aceptar') {
+    return new Promise(resolve => {
+      const dialog = document.getElementById('confirmModal');
+      const ok = document.getElementById('confirmOk');
+      const cancel = document.getElementById('confirmCancel');
+      document.getElementById('confirmMessage').textContent = message;
+      ok.textContent = confirmLabel;
+      const close = answer => {
+        dialog.classList.add('hidden');
+        ok.onclick = cancel.onclick = dialog.onclick = null;
+        resolve(answer);
+      };
+      ok.onclick = () => close(true);
+      cancel.onclick = () => close(false);
+      dialog.onclick = e => { if (e.target === dialog) close(false); };
+      dialog.classList.remove('hidden');
+      cancel.focus();
+    });
+  }
+  window.notify = notify;
+
+  // Evita que un nombre con etiquetas HTML (por ejemplo, de un JSON cargado) se ejecute en la página
+  function escapeHTML(text) {
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
   }
 
   // Canvas drawing and interaction
@@ -172,13 +197,15 @@
   let transform = null;
   let draggingId = null;
 
+  let viewWidth = 600, viewHeight = 520;
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
-    canvas.width = rect.width || canvas.offsetWidth || 600;
-    // FIX: leer altura del CSS (definida en styles.css) en vez de getBoundingClientRect
-    // que devuelve 0 antes del primer paint del navegador
-    const cssHeight = parseInt(getComputedStyle(canvas).height) || 520;
-    canvas.height = cssHeight;
+    viewWidth = rect.width || canvas.offsetWidth || 600;
+    // Altura definida en styles.css (getBoundingClientRect puede dar 0 antes del primer pintado)
+    viewHeight = parseInt(getComputedStyle(canvas).height) || 520;
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(viewWidth * ratio);
+    canvas.height = Math.round(viewHeight * ratio);
   }
   window.addEventListener('resize', () => { resizeCanvas(); drawRoutesOnCanvas(state.data); });
   resizeCanvas();
@@ -188,25 +215,28 @@
     const lons = Object.values(data.nodes).map(n=>n.lon);
     const minLat = Math.min(...lats), maxLat = Math.max(...lats), minLon = Math.min(...lons), maxLon = Math.max(...lons);
     const padding = 50;
-    const scaleX = (canvas.width - 2*padding) / ( (maxLon - minLon) || 1 );
-    const scaleY = (canvas.height - 2*padding) / ( (maxLat - minLat) || 1 );
+    const scaleX = (viewWidth - 2*padding) / ( (maxLon - minLon) || 1 );
+    const scaleY = (viewHeight - 2*padding) / ( (maxLat - minLat) || 1 );
     const scale = Math.min(scaleX, scaleY);
-    transform = {minLat, minLon, scale, padding, canvasHeight:canvas.height};
+    // Centra el conjunto en el lienzo
+    const offsetX = (viewWidth - 2*padding - (maxLon - minLon) * scale) / 2;
+    const offsetY = (viewHeight - 2*padding - (maxLat - minLat) * scale) / 2;
+    transform = {minLat, minLon, scale, padding, offsetX, offsetY, canvasHeight: viewHeight};
     return transform;
   }
 
   function mapCoords(lat,lon){
     const t = transform;
     return {
-      x: t.padding + (lon - t.minLon) * t.scale,
-      y: t.canvasHeight - t.padding - (lat - t.minLat) * t.scale
+      x: t.padding + t.offsetX + (lon - t.minLon) * t.scale,
+      y: t.canvasHeight - t.padding - t.offsetY - (lat - t.minLat) * t.scale
     };
   }
 
   function pixelToLatLon(x,y){
     const t = transform;
-    const lon = t.minLon + (x - t.padding) / t.scale;
-    const lat = t.minLat + (t.canvasHeight - t.padding - y) / t.scale;
+    const lon = t.minLon + (x - t.padding - t.offsetX) / t.scale;
+    const lat = t.minLat + (t.canvasHeight - t.padding - t.offsetY - y) / t.scale;
     return { lat, lon };
   }
 
@@ -231,10 +261,24 @@
     ctx.restore();
   }
 
+  // Texto con borde blanco, para que se lea aunque pase una ruta por debajo
+  function labelWithHalo(text, x, y, color) {
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+  }
+
   // Dibujar rutas en Canvas
   function drawRoutesOnCanvas(data){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    transform = computeTransform(data);
+    const ratio = window.devicePixelRatio || 1;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, viewWidth, viewHeight);
+    // Mientras se arrastra un nodo la escala queda fija, para que el punto siga al cursor
+    if (!(draggingId !== null && transform)) transform = computeTransform(data);
+    if (!Object.keys(data.nodes).length) return;
 
     // 1. Dibujar Cuadrícula de Coordenadas de Fondo (Premium Grid)
     ctx.strokeStyle = '#e2e8f0';
@@ -261,7 +305,14 @@
       routesByDepot[depotId].push({ rid, r });
     });
 
-    const colors = ['#3b82f6','#06b6d4','#f59e0b','#ef4444','#10b981','#6366f1','#8b5cf6','#ec4899','#14b8a6','#f97316'];
+    // Cada cliente toma el color de la ruta que lo atiende
+    const clientColor = {};
+    let colorCounter = 0;
+    Object.values(routesByDepot).forEach(list => list.forEach(({ r }) => {
+      const color = routeColor(colorCounter++);
+      (r.sequence || []).forEach(id => { clientColor[String(id)] = color; });
+    }));
+    const unserved = new Set((data.unserved || []).map(String));
 
     // 2. Dibujar las Rutas
     let colorIndex = 0;
@@ -284,7 +335,7 @@
           ctx.globalAlpha = 0.15;
         }
 
-        const routeColor = colors[colorIndex % colors.length];
+        const color = routeColor(colorIndex);
 
         const angle = (2 * Math.PI * idx) / Math.max(n,1);
         const offsetRadius = 12; // px
@@ -292,12 +343,12 @@
         const oy = Math.sin(angle) * offsetRadius;
 
         ctx.beginPath();
-        ctx.strokeStyle = routeColor;
+        ctx.strokeStyle = color;
         ctx.lineWidth = isHovered ? 5 : 3;
         ctx.setLineDash([]);
         
         if (isHovered) {
-          ctx.shadowColor = routeColor;
+          ctx.shadowColor = color;
           ctx.shadowBlur = 8;
         }
 
@@ -317,15 +368,6 @@
             if (!nodeJ) continue; // FIX: guard para nodos indefinidos
             const p = mapCoords(nodeJ.lat, nodeJ.lon);
             ctx.lineTo(p.x, p.y);
-            // Dibujar etiqueta de la demanda del cliente
-            if (nodeJ && !nodeJ.depot && !isHovered) {
-              const midX = (prevX + p.x) / 2;
-              const midY = (prevY + p.y) / 2;
-              ctx.fillStyle = '#475569';
-              ctx.font = '10px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText(`${nodeJ.demand}kg`, midX, midY - 6);
-            }
             prevX = p.x;
             prevY = p.y;
           }
@@ -341,13 +383,13 @@
         if(seq.length > 0){
           let currentPos = { x: depotPos.x + ox, y: depotPos.y + oy };
           // Flecha de salida del depósito
-          drawArrowOnSegment(ctx, { x: depotPos.x, y: depotPos.y }, currentPos, routeColor);
+          drawArrowOnSegment(ctx, { x: depotPos.x, y: depotPos.y }, currentPos, color);
           
           for (let j = 1; j < seq.length; j++) {
             const nextNode = data.nodes[String(seq[j])]; // FIX: string key
             if (nextNode) {
               const nextPos = mapCoords(nextNode.lat, nextNode.lon);
-              drawArrowOnSegment(ctx, currentPos, nextPos, routeColor);
+              drawArrowOnSegment(ctx, currentPos, nextPos, color);
               currentPos = nextPos;
             }
           }
@@ -363,36 +405,24 @@
       if (!node.depot) return;
       const p = mapCoords(node.lat, node.lon);
       
-      // Anillo de brillo/pulso exterior
+      const size = 22;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 18, 0, Math.PI*2);
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.12)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // Nodo Central
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 11, 0, Math.PI*2);
-      ctx.fillStyle = '#ef4444'; // Red
+      ctx.roundRect(p.x - size / 2, p.y - size / 2, size, size, 5);
+      ctx.fillStyle = '#0f172a';
       ctx.fill();
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
-
-      // Sombra del nodo
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.15)';
-      ctx.shadowBlur = 4;
-      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(id, p.x, p.y + 0.5);
+      ctx.textBaseline = 'alphabetic';
 
       // Etiqueta del Almacén
-      ctx.fillStyle = '#0f172a';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(`D${id}`, p.x, p.y - 22);
-      ctx.shadowBlur = 0; // reset shadow
-      ctx.shadowOffsetY = 0;
+      ctx.font = '600 11px Inter, sans-serif';
+      labelWithHalo(node.name, p.x, p.y - 18, '#0f172a');
     });
 
     // 5. Dibujar Clientes
@@ -401,26 +431,18 @@
       const p = mapCoords(node.lat, node.lon);
 
       // Nodo Cliente
+      const isUnserved = unserved.has(id);
       ctx.beginPath();
       ctx.arc(p.x, p.y, 7.5, 0, Math.PI*2);
-      ctx.fillStyle = '#eab308'; // Yellow
+      ctx.fillStyle = isUnserved ? '#e2e8f0' : (clientColor[id] || '#94a3b8');
       ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = isUnserved ? 2.5 : 2;
+      ctx.strokeStyle = isUnserved ? '#dc2626' : '#ffffff';
       ctx.stroke();
 
-      // Sombra del nodo
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.1)';
-      ctx.shadowBlur = 3;
-      ctx.shadowOffsetY = 1;
-
-      // Etiqueta del Cliente
-      ctx.fillStyle = '#334155';
-      ctx.font = '500 10px sans-serif';
+      ctx.font = '600 10px Inter, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`N${id}`, p.x, p.y - 14);
-      ctx.shadowBlur = 0; // reset shadow
-      ctx.shadowOffsetY = 0;
+      labelWithHalo(`N${id}`, p.x, p.y - 13, isUnserved ? '#dc2626' : '#334155');
     });
   }
 
@@ -458,20 +480,7 @@
   });
 
   window.addEventListener('mouseup', () => {
-    if (draggingId !== null) { draggingId = null; canvas.style.cursor = 'grab'; }
-  });
-
-  canvas.addEventListener('dblclick', (ev) => {
-    const r = canvas.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    const ll = pixelToLatLon(x, y);
-    const nodes = state.data.nodes;
-    const ids = Object.keys(nodes).map(Number);
-    const newId = ids.length ? Math.max(...ids) + 1 : 1;
-    nodes[String(newId)] = { name: 'Cliente ' + newId, demand: 200, E: 0, L: 480, lat: ll.lat, lon: ll.lon };
-    document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-    drawRoutesOnCanvas(state.data);
-    refreshClientsList();
+    if (draggingId !== null) { draggingId = null; canvas.style.cursor = 'grab'; refreshAll(); }
   });
 
   // Mobile Touch Support: Drag nodes & long press to add
@@ -495,10 +504,9 @@
         const nodes = state.data.nodes;
         const ids = Object.keys(nodes).map(Number);
         const newId = ids.length ? Math.max(...ids) + 1 : 1;
-        nodes[String(newId)] = { name: 'Cliente ' + newId, demand: 200, E: 0, L: 480, lat: ll.lat, lon: ll.lon };
-        document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-        drawRoutesOnCanvas(state.data);
-        refreshClientsList();
+        nodes[String(newId)] = { name: 'Cliente ' + newId, demand: MIN_DEMAND, lat: ll.lat, lon: ll.lon };
+        refreshAll();
+        notify('Cliente ' + newId + ' agregado');
       }, 600);
     }
   }, { passive: false });
@@ -522,7 +530,7 @@
 
   canvas.addEventListener('touchend', ()=>{
     if(touchLongPressTimer){ clearTimeout(touchLongPressTimer); touchLongPressTimer = null; }
-    draggingId = null;
+    if (draggingId !== null) { draggingId = null; refreshAll(); }
   });
 
   // Tooltip al mover cursor sobre nodos (Canvas Hover)
@@ -547,7 +555,7 @@
             <span class="w-2 h-2 rounded-full bg-red-500"></span>
             <span class="font-bold font-heading text-xs text-white">Almacén D${nid}</span>
           </div>
-          <span class="text-slate-300"><strong>Nombre:</strong> ${node.name}</span>
+          <span class="text-slate-300"><strong>Nombre:</strong> ${escapeHTML(node.name)}</span>
           <span class="text-slate-300"><strong>Vehículos:</strong> ${node.vehicles || 1}</span>
           <span class="text-slate-300"><strong>Lat/Lon:</strong> ${node.lat.toFixed(5)}, ${node.lon.toFixed(5)}</span>
         `;
@@ -557,9 +565,8 @@
             <span class="w-2 h-2 rounded-full bg-yellow-500 animate-pulse"></span>
             <span class="font-bold font-heading text-xs text-white">Cliente N${nid}</span>
           </div>
-          <span class="text-slate-300"><strong>Nombre:</strong> ${node.name}</span>
-          <span class="text-slate-300"><strong>Demanda:</strong> ${node.demand || 200} kg</span>
-          <span class="text-slate-300"><strong>Ventana:</strong> [${node.E || 0}, ${node.L || 480}] min</span>
+          <span class="text-slate-300"><strong>Nombre:</strong> ${escapeHTML(node.name)}</span>
+          <span class="text-slate-300"><strong>Demanda:</strong> ${node.demand || MIN_DEMAND} kg</span>
           <span class="text-slate-300"><strong>Lat/Lon:</strong> ${node.lat.toFixed(5)}, ${node.lon.toFixed(5)}</span>
         `;
       }
@@ -576,7 +583,8 @@
   // Generador de formato TXT (Legacy Compatibility)
   function formatResultsText(data){
     const lines = [];
-    lines.push('Status: '+(data.status||'')+' | Dist(total): '+(data.totalDistance||0).toFixed(3)+' km');
+    lines.push('Status: '+(data.status||'')+' | Dist(total): '+(data.totalDistance||0).toFixed(3)+' km'
+      + (data.greedyDistance ? ' | Greedy sin 2-opt: ' + data.greedyDistance.toFixed(3) + ' km' : ''));
     const byDepot = {};
     Object.entries(data.routes||{}).forEach(([rid, r])=>{
       const depot = r.depot !== undefined ? r.depot : (r.sequence? r.sequence[0] : 'unknown');
@@ -588,7 +596,7 @@
       const depotRoutes = byDepot[depotId];
       const totalDemand = depotRoutes.reduce((s,entry)=> s + ((entry.r && entry.r.demand) || 0), 0);
       const vehCount = depot ? (depot.vehicles||1) : 1;
-      const capPerVeh = parseFloat(document.getElementById('vehicleCapInput')?.value) || 22000;
+      const capPerVeh = parseFloat(document.getElementById('vehicleCapInput')?.value) || DEFAULT_CAPACITY;
       const totalCap = vehCount * capPerVeh;
       lines.push('\nAlmacén ' + depotId + ' - ' + (depot? depot.name : '') + ` | Salida: ${totalDemand}kg / Cap: ${totalCap}kg` );
       byDepot[depotId].forEach((entry, idx)=>{
@@ -602,6 +610,10 @@
         const capText = r.capacity !== undefined ? ` / Cap:${r.capacity}` : '';
         lines.push(`  Vehículo ${idx+1}: ${ seqParts.join(' -> ') } | Carga: ${r.demand||0}${capText} | Dist: ${ (r.distance||0).toFixed(3) } km`);
       });
+    }
+    if ((data.unserved || []).length) {
+      lines.push('\nClientes sin atender (no caben en ningún almacén con capacidad disponible):');
+      data.unserved.forEach(id => { const n = data.nodes[String(id)]; if (n) lines.push(`  N${id} - ${n.name} (${n.demand} kg)`); });
     }
     const orphan = Object.entries(data.routes||{}).filter(([,r])=> r.depot===undefined);
     if(orphan.length) {
@@ -640,6 +652,7 @@
     });
     
     let totalDistanceSum = 0;
+    let colorCounter = 0;
     let totalCapUsedSum = 0;
     let routeCount = 0;
     
@@ -652,14 +665,14 @@
       
       const groupTitle = document.createElement('h4');
       groupTitle.className = 'text-[11px] font-bold text-slate-700 font-heading mb-2 flex items-center gap-1.5';
-      groupTitle.innerHTML = `<i data-lucide="warehouse" class="w-3.5 h-3.5 text-indigo-500"></i> Almacén ${depotId} - ${depotName}`;
+      groupTitle.innerHTML = `<i data-lucide="warehouse" class="w-3.5 h-3.5 text-indigo-500"></i> Almacén ${depotId} - ${escapeHTML(depotName)}`;
       groupDiv.appendChild(groupTitle);
       
       entries.forEach(({ rid, r }, idx) => {
         routeCount++;
         totalDistanceSum += r.distance || 0;
         
-        const cap = r.capacity || 22000;
+        const cap = r.capacity || DEFAULT_CAPACITY;
         const load = r.demand || 0;
         const pct = Math.min(100, Math.round((load / cap) * 100));
         totalCapUsedSum += pct;
@@ -679,7 +692,9 @@
         }
         
         const card = document.createElement('div');
-        card.className = 'route-card p-3 rounded-xl border border-slate-100 bg-[#f8fafc] hover:bg-white cursor-pointer mb-2 last:mb-0 transition-all duration-200';
+        const color = routeColor(colorCounter++);
+        card.className = 'route-card p-3 rounded-xl border border-slate-200 bg-white hover:shadow-md cursor-pointer mb-2 last:mb-0 transition-all duration-200';
+        card.style.borderLeft = `4px solid ${color}`;
         
         // Efecto hover para destacar en Canvas
         card.addEventListener('mouseenter', () => {
@@ -699,9 +714,9 @@
         card.innerHTML = `
           <div class="flex items-center justify-between text-[10px] mb-1.5">
             <span class="font-bold text-slate-700 flex items-center gap-1">
-              <i data-lucide="truck" class="w-3.5 h-3.5 text-slate-400"></i> Vehículo ${idx + 1}
+              <span class="w-2.5 h-2.5 rounded-full" style="background: ${color}"></span> Vehículo ${idx + 1}
             </span>
-            <span class="text-slate-500 font-medium">${(r.distance || 0).toFixed(3)} km</span>
+            <span class="text-slate-500 font-medium">${(r.distance || 0).toFixed(3)} km${r.greedyDistance && r.greedyDistance - r.distance > 1e-9 ? ` <span class="text-brand-600">(−${(r.greedyDistance - r.distance).toFixed(3)} con 2-opt)</span>` : ''}</span>
           </div>
           
           <div class="text-[9px] text-slate-600 bg-white px-2.5 py-1.5 rounded-lg border border-slate-100 font-mono mb-2 overflow-x-auto whitespace-nowrap">
@@ -737,17 +752,73 @@
       kpiCapAvg.textContent = '0%';
     }
     if (kpiRoutes) kpiRoutes.textContent = routeCount.toString();
+    const kpiServed = document.getElementById('kpi-served');
+    if (kpiServed) {
+      const total = Object.values(data.nodes).filter(n => !n.depot).length;
+      const served = total - (data.unserved || []).length;
+      kpiServed.textContent = `${served} de ${total}`;
+      kpiServed.classList.toggle('text-red-600', served < total);
+    }
+
+    const kpiImprovement = document.getElementById('kpi-improvement');
+    if (kpiImprovement) {
+      const greedy = data.greedyDistance || 0;
+      const ahorro = greedy - totalDistanceSum;
+      kpiImprovement.textContent = greedy <= 0 ? ''
+        : ahorro > 1e-9
+          ? `Greedy: ${greedy.toFixed(3)} km → 2-opt: ${totalDistanceSum.toFixed(3)} km (−${((ahorro / greedy) * 100).toFixed(1)}%)`
+          : `Greedy: ${greedy.toFixed(3)} km · el 2-opt no encontró mejoras`;
+    }
+    renderUnservedNotice(data);
     
     if (window.lucide) lucide.createIcons();
   }
 
+  // Aviso de clientes que no caben en ningún almacén
+  function renderUnservedNotice(data) {
+    const box = document.getElementById('unservedNotice');
+    if (!box) return;
+    const ids = data.unserved || [];
+    if (!ids.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    const names = ids.map(id => {
+      const n = data.nodes[String(id)];
+      return n ? `<li>N${id} · ${escapeHTML(n.name)} (${n.demand} kg)</li>` : '';
+    }).join('');
+    box.innerHTML = `<strong>${ids.length === 1 ? '1 cliente quedó' : ids.length + ' clientes quedaron'} sin atender.</strong>
+      ${ids.length === 1 ? 'No cabe' : 'No caben'} en el espacio que le queda a ningún almacén. Para ${ids.length === 1 ? 'atenderlo' : 'atenderlos'}, sube la capacidad del vehículo o agrega un almacén.
+      <ul>${names}</ul>`;
+    box.classList.remove('hidden');
+  }
+
+  // Para cada nodo: el color y el almacén de la ruta que lo atiende
+  function routeInfoByNode(data) {
+    const info = {};
+    Object.values(data.routes || {}).forEach((r, index) => {
+      const depot = data.nodes[String(r.depot)];
+      const entry = { color: routeColor(index), depotName: depot ? depot.name : 'Almacén', route: r };
+      (r.sequence || []).forEach(id => { info[String(id)] = entry; });
+    });
+    return info;
+  }
+
+  // Recalcula las rutas y actualiza todo lo que se ve
+  function refreshAll() {
+    executeRecomputation();
+    refreshDepotsList();
+  }
+
   // UI Event Handlers: Recompute Heuristic
   function executeRecomputation() {
-    const cap = parseFloat(document.getElementById('vehicleCapInput').value) || 22000;
-    const res = recomputeGreedyFromData(state.data, undefined, cap);
-    if (res.error) { alert(res.error); return; }
+    const cap = parseFloat(document.getElementById('vehicleCapInput').value) || DEFAULT_CAPACITY;
+    const res = recomputeGreedyFromData(state.data, cap);
+    if (res.error) { notify(res.error, 'error'); return; }
     state.data.routes = res.routes;
     state.data.totalDistance = res.totalKm;
+    state.data.greedyDistance = res.greedyKm;
+    state.data.unserved = res.unserved;
+    if (res.adjusted.length) {
+      notify(`Se subió a ${MIN_DEMAND} kg (demanda mínima) la demanda de: ${res.adjusted.map(id => 'N' + id).join(', ')}`);
+    }
     state.data.status = 'Heuristic';
     window.OPTIMIZATION_RESULTS = state.data;
     drawRoutesOnCanvas(state.data);
@@ -757,7 +828,7 @@
     refreshClientsList();
   }
 
-  document.getElementById('recomputeBtn').addEventListener('click', executeRecomputation);
+  document.getElementById('recomputeBtn').addEventListener('click', refreshAll);
 
   // Botón Reset
   document.getElementById('resetSimBtn').addEventListener('click', () => {
@@ -767,14 +838,12 @@
     const capSlider = document.getElementById('vehicleCapSlider');
     const capInput = document.getElementById('vehicleCapInput');
     const capValue = document.getElementById('vehicleCapValue');
-    if (capSlider) capSlider.value = 22000;
-    if (capInput) capInput.value = 22000;
-    if (capValue) capValue.textContent = '22000 kg';
-    drawRoutesOnCanvas(state.data);
-    refreshClientsList();
+    if (capSlider) capSlider.value = DEFAULT_CAPACITY;
+    if (capInput) capInput.value = DEFAULT_CAPACITY;
+    if (capValue) capValue.textContent = DEFAULT_CAPACITY + ' kg';
     refreshDepotsList();
-    renderRouteCards(state.data);
-    document.getElementById('resultsBox').textContent = 'Pulsa Recalcular Rutas';
+    executeRecomputation();
+    notify('Se restauró la instancia de ejemplo');
   });
 
   // Cargar JSON
@@ -790,7 +859,7 @@
       refreshDepotsList();
       renderRouteCards(state.data);
     } catch (e) {
-      alert('JSON inválido: ' + e.message);
+      notify('JSON inválido: ' + e.message, 'error');
     }
   });
 
@@ -808,90 +877,46 @@
     URL.revokeObjectURL(url);
   });
 
-  // Guardar / Actualizar cliente
-  document.getElementById('addClientBtn').addEventListener('click', () => {
-    const name = document.getElementById('newName').value || 'Cliente';
-    let demand = parseFloat(document.getElementById('newDemand').value);
-    if (isNaN(demand) || demand < 200) demand = 200;
-    const E = parseFloat(document.getElementById('newE').value) || 0;
-    const L = parseFloat(document.getElementById('newL').value) || 480;
-    const lat = parseFloat(document.getElementById('newLat').value) || 40.442;
-    const lon = parseFloat(document.getElementById('newLon').value) || -3.696;
-    const nodes = state.data.nodes;
-
-    if (state.editingClientId !== null) {
-      // ACTUALIZAR nodo existente — mismo ID, preserva la lógica de rutas
-      nodes[state.editingClientId] = { name, demand, E, L, lat, lon };
-      clearClientEditMode();
-    } else {
-      // NUEVO nodo
-      const ids = Object.keys(nodes).map(Number);
-      const nid = ids.length ? Math.max(...ids) + 1 : 10;
-      nodes[String(nid)] = { name, demand, E, L, lat, lon };
-    }
-
-    document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-    drawRoutesOnCanvas(state.data);
-    refreshClientsList();
+  // Descargar data.json (lo lee ejercicio.py para comparar resultados)
+  document.getElementById('downloadJsonBtn')?.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'data.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    notify('data.json descargado: guárdalo junto a ejercicio.py');
   });
 
-  // Cancelar edición cliente
-  document.getElementById('cancelClientEditBtn')?.addEventListener('click', () => { clearClientEditMode(); refreshClientsList(); });
+  // Demanda del formulario: si es menor al mínimo se ajusta y se avisa
+  function readDemand(value) {
+    const demand = parseFloat(value);
+    if (isNaN(demand) || demand < MIN_DEMAND) {
+      notify(`La demanda mínima es ${MIN_DEMAND} kg: se guardó con ${MIN_DEMAND} kg`);
+      return MIN_DEMAND;
+    }
+    return demand;
+  }
 
   // Restaurar clientes por defecto — FIX: coordenadas con precisión completa
-  document.getElementById('clearClientsBtn').addEventListener('click', () => {
-    if (!confirm('¿Restablecer clientes a los 5 predeterminados?')) return;
+  document.getElementById('clearClientsBtn').addEventListener('click', async () => {
+    if (!(await askConfirm('Se reemplazarán todos los clientes por los de ejemplo.', 'Restaurar'))) return;
     const nodes = state.data.nodes;
     Object.keys(nodes).forEach(k => { if (!nodes[k].depot) delete nodes[k]; });
-    nodes['10'] = { name: 'Cliente 10', demand: 200, E: 0, L: 480, lat: 40.44859519461797,  lon: -3.6926292780233725 };
-    nodes['11'] = { name: 'Cliente 11', demand: 220, E: 0, L: 480, lat: 40.44932983072975,  lon: -3.697363599788293  };
-    nodes['12'] = { name: 'Cliente 12', demand: 250, E: 0, L: 480, lat: 40.447370801098344, lon: -3.6948739997874047 };
-    nodes['13'] = { name: 'Cliente 13', demand: 200, E: 0, L: 480, lat: 40.440141139987915, lon: -3.6976901048825503 };
-    nodes['14'] = { name: 'Cliente 14', demand: 210, E: 0, L: 480, lat: 40.44215512692083,  lon: -3.696616266836483  };
-    nodes['15'] = { name: 'Cliente',    demand: 200, E: 0, L: 480, lat: 40.44566918127527,  lon: -3.691091197295794  };
-    document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-    drawRoutesOnCanvas(state.data);
-    refreshClientsList();
+    Object.assign(nodes, JSON.parse(JSON.stringify(DEFAULT_CLIENTS)));
+    refreshAll();
   });
-
-  // Guardar / Actualizar almacén
-  document.getElementById('addDepotBtn').addEventListener('click', () => {
-    const name = document.getElementById('newDepotName').value || 'Almacén';
-    const lat = parseFloat(document.getElementById('newDepotLat').value) || 40.443;
-    const lon = parseFloat(document.getElementById('newDepotLon').value) || -3.694;
-    const vehicles = 1;
-    const nodes = state.data.nodes;
-
-    if (state.editingDepotId !== null) {
-      // ACTUALIZAR depot existente — preserva vehicles y demand=0
-      const existing = nodes[state.editingDepotId];
-      nodes[state.editingDepotId] = { ...existing, name, lat, lon };
-      clearDepotEditMode();
-    } else {
-      const ids = Object.keys(nodes).map(Number);
-      const newId = ids.length ? Math.max(...ids) + 1 : 1;
-      nodes[String(newId)] = { name, demand: 0, E: 0, L: 1440, lat, lon, depot: true, vehicles };
-    }
-
-    document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-    drawRoutesOnCanvas(state.data);
-    refreshDepotsList();
-  });
-
-  // Cancelar edición almacén
-  document.getElementById('cancelDepotEditBtn')?.addEventListener('click', () => { clearDepotEditMode(); refreshDepotsList(); });
 
   // Restaurar Almacenes por defecto — FIX: coordenadas con precisión completa
-  document.getElementById('clearDepotsBtn').addEventListener('click', () => {
-    if (!confirm('¿Restablecer almacenes a los 3 predeterminados?')) return;
+  document.getElementById('clearDepotsBtn').addEventListener('click', async () => {
+    if (!(await askConfirm('Se reemplazarán todos los almacenes por los de ejemplo.', 'Restaurar'))) return;
     const nodes = state.data.nodes;
     Object.keys(nodes).forEach(k => { if (nodes[k].depot) delete nodes[k]; });
-    nodes['1'] = { name: "Almacén Norte", demand: 0, E: 0, L: 1440, lat: 40.44528933211498,  lon: -3.6955678224704815, depot: true, vehicles: 1 };
-    nodes['2'] = { name: "Almacén Sur",   demand: 0, E: 0, L: 1440, lat: 40.44118520927391,  lon: -3.6940182715253753, depot: true, vehicles: 1 };
-    nodes['3'] = { name: "Almacén Este",  demand: 0, E: 0, L: 1440, lat: 40.443506084379536, lon: -3.693013713679337,  depot: true, vehicles: 1 };
-    document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-    drawRoutesOnCanvas(state.data);
-    refreshDepotsList();
+    Object.assign(nodes, JSON.parse(JSON.stringify(DEFAULT_DEPOTS)));
+    refreshAll();
   });
 
   // ==========================================
@@ -916,17 +941,15 @@
     `;
 
     document.getElementById('modalName').value = isEdit ? node.name : (isDepot ? 'Nuevo Almacén' : 'Nuevo Cliente');
-    document.getElementById('modalLat').value = isEdit ? node.lat : 40.443;
-    document.getElementById('modalLon').value = isEdit ? node.lon : -3.694;
+    document.getElementById('modalLat').value = isEdit ? node.lat : DEFAULT_CENTER.lat;
+    document.getElementById('modalLon').value = isEdit ? node.lon : DEFAULT_CENTER.lon;
 
     const demandGroup = document.getElementById('modalDemandGroup');
     if (isDepot) {
       if (demandGroup) demandGroup.classList.add('hidden');
     } else {
       if (demandGroup) demandGroup.classList.remove('hidden');
-      document.getElementById('modalDemand').value = isEdit ? (node.demand || 200) : 200;
-      document.getElementById('modalE').value = isEdit ? (node.E || 0) : 0;
-      document.getElementById('modalL').value = isEdit ? (node.L || 480) : 480;
+      document.getElementById('modalDemand').value = isEdit ? (node.demand || MIN_DEMAND) : MIN_DEMAND;
     }
 
     modal.classList.remove('hidden');
@@ -946,8 +969,8 @@
       const nodeId = document.getElementById('modalNodeId').value;
       const isDepot = document.getElementById('modalIsDepot').value === 'true';
       const name = document.getElementById('modalName').value;
-      const lat = parseFloat(document.getElementById('modalLat').value) || 40.443;
-      const lon = parseFloat(document.getElementById('modalLon').value) || -3.694;
+      const lat = parseFloat(document.getElementById('modalLat').value) || DEFAULT_CENTER.lat;
+      const lon = parseFloat(document.getElementById('modalLon').value) || DEFAULT_CENTER.lon;
 
       const nodes = state.data.nodes;
 
@@ -956,32 +979,23 @@
         if (isDepot) {
           nodes[nodeId] = { ...nodes[nodeId], name, lat, lon };
         } else {
-          let demand = parseFloat(document.getElementById('modalDemand').value);
-          if (isNaN(demand) || demand < 200) demand = 200;
-          const E = parseFloat(document.getElementById('modalE').value) || 0;
-          const L = parseFloat(document.getElementById('modalL').value) || 480;
-          nodes[nodeId] = { name, demand, E, L, lat, lon };
+          const demand = readDemand(document.getElementById('modalDemand').value);
+          nodes[nodeId] = { name, demand, lat, lon };
         }
       } else {
         // Crear nuevo
         const ids = Object.keys(nodes).map(Number);
         const newId = ids.length ? Math.max(...ids) + 1 : (isDepot ? 1 : 10);
         if (isDepot) {
-          nodes[String(newId)] = { name, demand: 0, E: 0, L: 1440, lat, lon, depot: true, vehicles: 1 };
+          nodes[String(newId)] = { name, demand: 0, lat, lon, depot: true, vehicles: 1 };
         } else {
-          let demand = parseFloat(document.getElementById('modalDemand').value);
-          if (isNaN(demand) || demand < 200) demand = 200;
-          const E = parseFloat(document.getElementById('modalE').value) || 0;
-          const L = parseFloat(document.getElementById('modalL').value) || 480;
-          nodes[String(newId)] = { name, demand, E, L, lat, lon };
+          const demand = readDemand(document.getElementById('modalDemand').value);
+          nodes[String(newId)] = { name, demand, lat, lon };
         }
       }
 
-      document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-      drawRoutesOnCanvas(state.data);
-      refreshClientsList();
-      refreshDepotsList();
       closeNodeModal();
+      refreshAll();
     });
   }
 
@@ -1010,6 +1024,8 @@
     if (!container) return;
     container.innerHTML = '';
     const nodes = state.data.nodes;
+    const routes = routeInfoByNode(state.data);
+    const unservedIds = new Set((state.data.unserved || []).map(String));
     let count = 0;
 
     Object.entries(nodes).forEach(([id, node]) => {
@@ -1019,10 +1035,13 @@
       div.className = 'p-2.5 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between hover:bg-slate-100/50 transition-colors duration-150 group';
       div.innerHTML = `
         <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-lg bg-brand-50 text-brand-700 font-bold text-[10px] flex items-center justify-center border border-brand-100">N${id}</span>
+          <span class="w-7 h-7 rounded-lg font-bold text-[10px] flex items-center justify-center border ${unservedIds.has(id) ? 'bg-red-50 text-red-700 border-red-200' : 'bg-slate-50 text-slate-700 border-slate-200'}">N${id}</span>
           <div>
-            <span class="font-semibold text-slate-700 block">${node.name}</span>
-            <span class="text-[10px] text-slate-400 font-medium">Demanda: <strong>${node.demand} kg</strong> · Lat: ${node.lat.toFixed(4)}</span>
+            <span class="font-semibold text-slate-700 block">${escapeHTML(node.name)}</span>
+            <span class="text-[10px] text-slate-500 font-medium flex items-center gap-1.5 flex-wrap">${node.demand} kg ·
+              ${routes[id]
+                ? `<span class="w-2 h-2 rounded-full inline-block" style="background: ${routes[id].color}"></span> ${escapeHTML(routes[id].depotName)}`
+                : (unservedIds.has(id) ? '<span class="text-red-600 font-semibold">Sin atender</span>' : '<span class="text-slate-400">Sin calcular</span>')}</span>
           </div>
         </div>
       `;
@@ -1039,12 +1058,10 @@
       del.className = 'p-1 text-slate-400 hover:text-red-600 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 transition-colors';
       del.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
       del.title = 'Eliminar Cliente';
-      del.onclick = () => {
-        if (confirm('¿Eliminar cliente N' + id + '?')) {
+      del.onclick = async () => {
+        if (await askConfirm('¿Eliminar el cliente N' + id + ' (' + node.name + ')?', 'Eliminar')) {
           delete state.data.nodes[id];
-          document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-          drawRoutesOnCanvas(state.data);
-          refreshClientsList();
+          refreshAll();
         }
       };
 
@@ -1064,6 +1081,7 @@
     if (!container) return;
     container.innerHTML = '';
     const nodes = state.data.nodes;
+    const routes = routeInfoByNode(state.data);
     let count = 0;
 
     Object.entries(nodes).forEach(([id, node]) => {
@@ -1073,10 +1091,12 @@
       div.className = 'p-2.5 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between hover:bg-slate-100/50 transition-colors duration-150 group';
       div.innerHTML = `
         <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-[10px] flex items-center justify-center border border-indigo-100">D${id}</span>
+          <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold text-[10px] flex items-center justify-center">D${id}</span>
           <div>
-            <span class="font-semibold text-slate-700 block">${node.name}</span>
-            <span class="text-[10px] text-slate-400 font-medium">Cap. Vehículo: <strong>${parseFloat(document.getElementById('vehicleCapInput')?.value || 22000)} kg</strong> · Lat: ${node.lat.toFixed(4)}</span>
+            <span class="font-semibold text-slate-700 block">${escapeHTML(node.name)}</span>
+            <span class="text-[10px] text-slate-500 font-medium flex items-center gap-1.5">${routes[id]
+              ? `<span class="w-2 h-2 rounded-full inline-block" style="background: ${routes[id].color}"></span> ${routes[id].route.sequence.length - 2} clientes · ${routes[id].route.demand} kg`
+              : 'Sin ruta calculada'}</span>
           </div>
         </div>
       `;
@@ -1093,12 +1113,10 @@
       del.className = 'p-1 text-slate-400 hover:text-red-600 hover:bg-white rounded-lg border border-transparent hover:border-slate-200 transition-colors';
       del.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
       del.title = 'Eliminar Almacén';
-      del.onclick = () => {
-        if (confirm('¿Eliminar almacén D' + id + '?')) {
+      del.onclick = async () => {
+        if (await askConfirm('¿Eliminar el almacén D' + id + ' (' + node.name + ')?', 'Eliminar')) {
           delete state.data.nodes[id];
-          document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
-          drawRoutesOnCanvas(state.data);
-          refreshDepotsList();
+          refreshAll();
         }
       };
 
@@ -1138,10 +1156,12 @@
   // Inicialización General
   document.getElementById('dataJson').value = JSON.stringify(state.data, null, 2);
   initCapacitySlider();
+  document.getElementById('vehicleCapSlider').addEventListener('change', refreshAll);
+  document.getElementById('vehicleCapInput').addEventListener('change', refreshAll);
   drawRoutesOnCanvas(state.data);
   refreshClientsList();
   refreshDepotsList();
-  renderRouteCards(state.data);
+  executeRecomputation();
 
   // Toggle results visual context (mobile helper)
   const toggleBtn = document.getElementById('toggleResultsBtn');

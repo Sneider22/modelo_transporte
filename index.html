@@ -3,420 +3,193 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Planificador CVRP - Farmatodo</title>
-  
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            heading: ['Outfit', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#f0fdf4',
-              100: '#dcfce7',
-              500: '#16a34a',
-              600: '#15803d',
-              700: '#166534',
-            },
-            slate: {
-              950: '#0f172a',
-            }
-          }
-        }
-      }
-    }
-  </script>
-  
-  <!-- Google Fonts -->
+  <title>Planificador de Rutas CVRP - Farmatodo</title>
+  <meta name="description" content="Planificador de rutas CVRP con varios almacenes: heurística greedy con mejora 2-opt, mapa interactivo y reporte.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><rect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%2316a34a%22/><circle cx=%229%22 cy=%2222%22 r=%223%22 fill=%22white%22/><circle cx=%2223%22 cy=%2210%22 r=%223%22 fill=%22white%22/><path d=%22M9 19V14a4 4 0 0 1 4-4h7%22 fill=%22none%22 stroke=%22white%22 stroke-width=%222.2%22/></svg>">
+  <link rel="stylesheet" href="tailwind.css">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="bg-[#f8fafc] text-slate-800 font-sans antialiased min-h-screen pb-12">
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen">
 
-  <!-- Header Dashboard -->
-  <header class="bg-white border-b border-slate-100 sticky top-0 z-30 shadow-sm backdrop-blur-md bg-white/90">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="flex items-center gap-3">
-        <div class="bg-brand-500 text-white p-2.5 rounded-xl shadow-md shadow-brand-500/10 flex items-center justify-center">
-          <i data-lucide="route" class="w-6 h-6"></i>
+  <!-- Encabezado -->
+  <header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="bg-brand-500 text-white p-2 rounded-xl shrink-0">
+          <i data-lucide="route" class="w-5 h-5"></i>
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold tracking-tight text-slate-900 font-heading">CVRP Planner</h1>
-            <span class="bg-brand-100 text-brand-700 text-xs font-semibold px-2.5 py-0.5 rounded-full flex items-center gap-1">
-              <span class="w-1.5 h-1.5 bg-brand-500 rounded-full animate-pulse"></span> Heurística Greedy
-            </span>
-          </div>
-          <p class="text-xs text-slate-500 mt-0.5">Optimización de rutas con múltiples depósitos y capacidad limitada (Capacitated Vehicle Routing Problem).</p>
+        <div class="min-w-0">
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-tight">Planificador de rutas</h1>
+          <p class="text-xs text-slate-500 truncate">Reparto desde varios almacenes · Farmatodo</p>
         </div>
+        <span class="hidden md:inline-flex items-center gap-1.5 ml-2 bg-brand-50 text-brand-700 text-[11px] font-semibold px-2.5 py-1 rounded-full">
+          <span class="w-1.5 h-1.5 bg-brand-500 rounded-full"></span> Greedy + 2-opt
+        </span>
       </div>
-      
-      <!-- Quick Info / Branding -->
-      <div class="flex items-center gap-4 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-100">
-        <div class="flex flex-col text-right">
-          <span class="text-xs text-slate-400 font-medium">Empresa</span>
-          <input id="companyName" class="text-sm font-bold text-slate-700 bg-transparent text-right outline-none w-24" value="Farmatodo" disabled />
-        </div>
-        <div class="w-px h-8 bg-slate-200"></div>
-        <div class="flex items-center gap-2 text-brand-600">
-          <i data-lucide="truck" class="w-5 h-5"></i>
-          <span class="text-xs font-bold font-heading">1 Vehículo/Depot</span>
-        </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="resetSimBtn" class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 transition-colors" title="Volver a la instancia de ejemplo" aria-label="Volver a la instancia de ejemplo">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+        <button id="recomputeBtn" class="flex items-center gap-2 bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-colors">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> <span class="hidden sm:inline">Recalcular rutas</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content Wrapper -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      
-      <!-- Columna 1: Panel de Control (Tabs) [lg:col-span-4] -->
-      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden sticky lg:top-24">
-        <!-- Tab Headers -->
-        <div class="flex border-b border-slate-100 bg-slate-50/50 p-1.5 gap-1">
-          <button id="tab-config-btn" class="flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-brand-700 bg-white shadow-sm" onclick="switchTab('config')">
-            <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Parámetros
-          </button>
-          <button id="tab-nodos-btn" class="flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700 hover:bg-white/50" onclick="switchTab('nodos')">
-            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Nodos
-          </button>
-          <button id="tab-guia-btn" class="flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700 hover:bg-white/50" onclick="switchTab('guia')">
-            <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> Guía
-          </button>
-        </div>
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-        <!-- Tab Contents -->
-        <div class="p-5">
-          
-          <!-- CONTENIDO TAB 1: Configuración -->
-          <div id="tab-config" class="space-y-5">
-            <!-- Capacidad Vehículo -->
-            <div>
-              <div class="flex justify-between items-center mb-2">
-                <label class="text-xs font-semibold text-slate-600 flex items-center gap-1">
-                  <i data-lucide="weight" class="w-3.5 h-3.5 text-slate-400"></i> Capacidad por Vehículo (kg)
-                </label>
-                <span id="vehicleCapValue" class="text-xs font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md">22000 kg</span>
-              </div>
-              <div class="flex gap-3 items-center">
-                <input id="vehicleCapSlider" type="range" min="1000" max="50000" step="500" value="22000" class="w-full accent-brand-500 cursor-pointer h-1.5 bg-slate-100 rounded-lg appearance-none" />
-                <input id="vehicleCapInput" type="number" min="1000" value="22000" class="w-24 text-right text-xs font-bold border border-slate-200 rounded-lg p-1.5 focus:border-brand-500 focus:outline-none" />
-              </div>
-              <p class="text-[10px] text-slate-400 mt-1">Mínimo sugerido: 22,000 kg para paridad de datos.</p>
-            </div>
-            
-            <hr class="border-slate-100" />
-            
-            <!-- Importar / Exportar JSON -->
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1">
-                <i data-lucide="code" class="w-3.5 h-3.5 text-slate-400"></i> Importar/Exportar JSON
-              </label>
-              <div class="relative group">
-                <textarea id="dataJson" rows="6" class="w-full rounded-xl border border-slate-200 p-3 text-[10px] font-mono bg-slate-50 focus:bg-white focus:border-brand-500 focus:outline-none transition-colors duration-200" placeholder="Pega tu JSON aquí..."></textarea>
-                <button onclick="copyJsonToClipboard()" class="absolute top-2 right-2 p-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-400 hover:text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity duration-200" title="Copiar JSON">
-                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-              <div class="grid grid-cols-2 gap-2.5 mt-2.5">
-                <button id="loadJsonBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 rounded-xl transition-all duration-200 shadow-sm shadow-slate-800/10">
-                  <i data-lucide="upload" class="w-3.5 h-3.5"></i> Cargar JSON
-                </button>
-                <button id="downloadBtn" class="flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition-all duration-200">
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar TXT
-                </button>
-              </div>
-            </div>
-          </div>
-          
-          <!-- CONTENIDO TAB 2: Nodos (Gestión) -->
-          <div id="tab-nodos" class="hidden space-y-5">
-            <!-- Acordeón Añadir Cliente -->
-            <details class="group border border-slate-100 rounded-xl overflow-hidden [&_summary::-webkit-details-marker]:hidden" open>
-              <summary class="flex items-center justify-between px-4 py-3 bg-slate-50/50 cursor-pointer select-none">
-                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <i data-lucide="user-plus" class="w-4 h-4 text-brand-600"></i> Añadir Cliente
-                </span>
-                <span class="transition-transform duration-200 group-open:rotate-180">
-                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                </span>
-              </summary>
-              <div class="p-4 border-t border-slate-100 space-y-3">
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="col-span-2">
-                    <input id="newName" placeholder="Nombre (Ej. Cliente A)" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Demanda (kg)</label>
-                    <input id="newDemand" type="number" placeholder="Demanda" value="200" min="200" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Ventana E (min)</label>
-                    <input id="newE" type="number" placeholder="E (min)" value="0" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Ventana L (min)</label>
-                    <input id="newL" type="number" placeholder="L (min)" value="480" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Latitud</label>
-                    <input id="newLat" type="number" step="any" placeholder="Lat" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Longitud</label>
-                    <input id="newLon" type="number" step="any" placeholder="Lon" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div class="col-span-2 hidden">
-                    <!-- Forzado a 1 por negocio, lo mantenemos oculto para compatibilidad de ID -->
-                    <input id="newDepotVehicles" type="number" value="1" />
-                  </div>
-                </div>
-                <div class="flex gap-2">
-                  <button id="addClientBtn" class="flex-1 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold py-2 px-3 rounded-lg shadow-sm shadow-brand-500/10 transition-colors duration-200">
-                    Guardar Cliente
-                  </button>
-                  <button id="cancelClientEditBtn" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2 px-3 rounded-lg transition-colors duration-200" title="Cancelar edición">
-                    Cancelar
-                  </button>
-                  <button id="clearClientsBtn" class="bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold py-2 px-3 rounded-lg transition-colors duration-200" title="Restablecer Clientes Predeterminados">
-                    Restaurar
-                  </button>
-                </div>
-              </div>
-            </details>
+    <!-- Indicadores -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-label="Resumen">
+      <div class="kpi-card">
+        <span class="kpi-label"><i data-lucide="milestone" class="w-4 h-4"></i> Distancia total</span>
+        <span id="kpi-distance" class="kpi-value">0.00 km</span>
+        <span id="kpi-improvement" class="kpi-note text-brand-700"></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label"><i data-lucide="users" class="w-4 h-4"></i> Clientes atendidos</span>
+        <span id="kpi-served" class="kpi-value">0 de 0</span>
+        <span class="kpi-note">Los que no caben aparecen en rojo</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label"><i data-lucide="truck" class="w-4 h-4"></i> Vehículos en ruta</span>
+        <span id="kpi-routes-count" class="kpi-value">0</span>
+        <span class="kpi-note">Uno por almacén</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label"><i data-lucide="gauge" class="w-4 h-4"></i> Uso de capacidad</span>
+        <span id="kpi-capacity-avg" class="kpi-value">0%</span>
+        <span class="kpi-note">Promedio por vehículo</span>
+      </div>
+    </section>
 
-            <!-- Acordeón Añadir Almacén -->
-            <details class="group border border-slate-100 rounded-xl overflow-hidden [&_summary::-webkit-details-marker]:hidden">
-              <summary class="flex items-center justify-between px-4 py-3 bg-slate-50/50 cursor-pointer select-none">
-                <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <i data-lucide="home" class="w-4 h-4 text-indigo-600"></i> Añadir Almacén (Depósito)
-                </span>
-                <span class="transition-transform duration-200 group-open:rotate-180">
-                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
-                </span>
-              </summary>
-              <div class="p-4 border-t border-slate-100 space-y-3">
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="col-span-2">
-                    <input id="newDepotName" placeholder="Nombre (Ej. Almacén Central)" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Latitud</label>
-                    <input id="newDepotLat" type="number" step="any" placeholder="Lat" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] text-slate-400 font-medium ml-1">Longitud</label>
-                    <input id="newDepotLon" type="number" step="any" placeholder="Lon" class="w-full text-xs border border-slate-200 rounded-lg p-2 focus:border-brand-500 focus:outline-none" />
-                  </div>
-                </div>
-                <div class="flex gap-2">
-                  <button id="addDepotBtn" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 px-3 rounded-lg shadow-sm shadow-indigo-500/10 transition-colors duration-200">
-                    Guardar Almacén
-                  </button>
-                  <button id="cancelDepotEditBtn" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold py-2 px-3 rounded-lg transition-colors duration-200" title="Cancelar edición">
-                    Cancelar
-                  </button>
-                  <button id="clearDepotsBtn" class="bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold py-2 px-3 rounded-lg transition-colors duration-200" title="Restablecer Almacenes Predeterminados">
-                    Restaurar
-                  </button>
-                </div>
-              </div>
-            </details>
-          </div>
-          
-          <!-- CONTENIDO TAB 3: Guía -->
-          <div id="tab-guia" class="hidden space-y-4 text-xs text-slate-600 leading-relaxed">
-            <h3 class="font-bold text-slate-800 flex items-center gap-1.5">
-              <i data-lucide="book-open" class="w-4 h-4 text-brand-500"></i> ¿Cómo usar el visualizador?
-            </h3>
-            <ol class="space-y-2 list-decimal list-inside pl-1 text-[11px]">
-              <li><strong class="text-slate-800">Gestiona Nodos:</strong> Haz doble clic sobre el mapa para añadir un nuevo cliente, o arrastra los nodos existentes para recolocarlos en tiempo real.</li>
-              <li><strong class="text-slate-800">Parámetros:</strong> Modifica la capacidad de vehículo utilizando el slider del panel principal.</li>
-              <li><strong class="text-slate-800">Calcula Rutas:</strong> Haz clic en <span class="bg-brand-50 text-brand-700 font-semibold px-1 py-0.5 rounded">Recalcular Rutas</span> (flotante o en el panel) para ejecutar la heurística.</li>
-              <li><strong class="text-slate-800">Explora Interactividad:</strong> Pasa el cursor por encima de cualquier tarjeta de ruta en el panel derecho para resaltar ese recorrido en el mapa.</li>
-              <li><strong class="text-slate-800">Exporta e Importa:</strong> Puedes descargar el TXT para tu reporte o copiar el JSON de la caja de código para compartirlo.</li>
-            </ol>
-            <div class="bg-brand-50/50 p-3 rounded-xl border border-brand-100 text-[10px] text-brand-800">
-              <span class="font-semibold block mb-0.5">💡 Tip del Optimizador</span>
-              Los almacenes y clientes predeterminados están en un área compacta de Madrid, España (Coordenadas ~40.44 Lat, -3.69 Lon) para facilitar su visualización aérea.
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <!-- Columna 2: Mapa Interactivo (Canvas) [lg:col-span-5] -->
-      <section class="lg:col-span-5 space-y-4">
-        <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm relative group overflow-hidden">
-          
-          <!-- Canvas Header Floating Status -->
-          <div class="absolute top-6 left-6 z-10 flex gap-2">
-            <span class="bg-slate-900/80 text-white text-[10px] font-semibold px-3 py-1.5 rounded-xl backdrop-blur-md shadow-lg flex items-center gap-1.5 border border-white/10">
-              <i data-lucide="compass" class="w-3.5 h-3.5 text-brand-400"></i> Mapa interactivo
-            </span>
-          </div>
-
-          <!-- Floating Map Actions -->
-          <div class="absolute top-6 right-6 z-10 flex gap-1.5">
-            <button id="recomputeBtn" class="bg-brand-500 hover:bg-brand-600 text-white p-2 rounded-xl backdrop-blur-md shadow-lg shadow-brand-500/10 flex items-center justify-center gap-1.5 transition-all duration-200 hover:scale-105" title="Recalcular Rutas">
-              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-              <span class="text-xs font-semibold pr-1 hidden sm:inline">Recalcular</span>
-            </button>
-            <button id="resetSimBtn" class="bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 p-2 rounded-xl shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105" title="Resetear Simulación">
-              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
-            </button>
-          </div>
-
-          <!-- Canvas Context Map -->
-          <canvas id="map-canvas" class="w-full rounded-xl bg-slate-50 cursor-grab active:cursor-grabbing border border-slate-100 transition-all duration-200"></canvas>
-          
-          <div class="flex justify-between items-center mt-3 text-[10px] text-slate-400 px-1">
-            <span class="flex items-center gap-1"><i data-lucide="mouse-pointer-click" class="w-3 h-3"></i> Doble-clic añade cliente</span>
-            <span class="flex items-center gap-1"><i data-lucide="move" class="w-3 h-3"></i> Arrastra nodos para mover</span>
+    <!-- Mapa y rutas -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-8 panel p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <h2 class="panel-title"><i data-lucide="map" class="w-4 h-4 text-brand-600"></i> Mapa de rutas</h2>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+            <span class="flex items-center gap-1.5"><span class="legend-depot"></span> Almacén</span>
+            <span class="flex items-center gap-1.5"><span class="legend-client"></span> Cliente (color de su ruta)</span>
+            <span class="flex items-center gap-1.5"><span class="legend-unserved"></span> Sin atender</span>
           </div>
         </div>
-
-        <!-- Hidden compat inputs to prevent main.js references crash on mobile check -->
-        <div class="hidden">
-          <input id="mobileVehicleCapInput" type="number" />
-          <button id="mobileRecomputeBtn"></button>
-          <button id="mobileResetBtn"></button>
+        <canvas id="map-canvas" class="w-full cursor-grab active:cursor-grabbing" aria-label="Mapa con almacenes, clientes y rutas"></canvas>
+        <div class="flex flex-wrap justify-between gap-2 mt-3 text-[11px] text-slate-400">
+          <span class="flex items-center gap-1.5"><i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i> Doble clic en el mapa para agregar un cliente</span>
+          <span class="flex items-center gap-1.5"><i data-lucide="move" class="w-3.5 h-3.5"></i> Arrastra un punto para moverlo: las rutas se recalculan solas</span>
         </div>
-      </section>
+      </div>
 
-      <!-- Columna 3: Métricas y Tarjetas de Rutas [lg:col-span-3] -->
-      <section class="lg:col-span-3 space-y-4">
-        
-        <!-- KPI Dashboard Panel -->
-        <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-md relative overflow-hidden border border-slate-800">
-          <div class="absolute -right-10 -bottom-10 opacity-[0.03] text-white">
-            <i data-lucide="trending-up" class="w-48 h-48"></i>
-          </div>
-          <h3 class="text-xs font-bold text-slate-400 font-heading uppercase tracking-wider mb-3">Estadísticas CVRP</h3>
-          <div class="grid grid-cols-1 gap-4">
-            
-            <!-- Metric 1: Distancia Total -->
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div class="flex items-center gap-2">
-                <div class="bg-brand-500/10 text-brand-400 p-2 rounded-xl">
-                  <i data-lucide="milestone" class="w-4.5 h-4.5"></i>
-                </div>
-                <div>
-                  <span class="text-[10px] text-slate-400 block font-medium">Distancia Total</span>
-                  <span id="kpi-distance" class="text-base font-bold font-heading">0.00 km</span>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Metric 2: Capacidad Usada Promedio -->
-            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div class="flex items-center gap-2">
-                <div class="bg-indigo-500/10 text-indigo-400 p-2 rounded-xl">
-                  <i data-lucide="percent" class="w-4.5 h-4.5"></i>
-                </div>
-                <div>
-                  <span class="text-[10px] text-slate-400 block font-medium">Uso Promedio Capacidad</span>
-                  <span id="kpi-capacity-avg" class="text-base font-bold font-heading">0%</span>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Metric 3: Flotas y Rutas -->
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div class="bg-amber-500/10 text-amber-400 p-2 rounded-xl">
-                  <i data-lucide="activity" class="w-4.5 h-4.5"></i>
-                </div>
-                <div>
-                  <span class="text-[10px] text-slate-400 block font-medium">Vehículos Utilizados</span>
-                  <span id="kpi-routes-count" class="text-base font-bold font-heading">0</span>
-                </div>
-              </div>
-            </div>
+      <div class="lg:col-span-4 panel p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="panel-title"><i data-lucide="truck" class="w-4 h-4 text-brand-600"></i> Rutas por almacén</h2>
+          <button id="toggleResultsBtn" class="sm:hidden text-xs text-brand-700 font-semibold">Ocultar</button>
+        </div>
+        <p class="text-[11px] text-slate-500 mb-3">Pasa el cursor por una ruta para resaltarla en el mapa.</p>
 
+        <div id="unservedNotice" class="unserved-notice hidden" role="alert"></div>
+
+        <div id="routesCards" class="space-y-3 max-h-[540px] overflow-y-auto pr-1">
+          <div class="text-center py-8 text-slate-400 text-xs">Calculando rutas…</div>
+        </div>
+        <pre id="resultsBox" class="hidden"></pre>
+      </div>
+    </section>
+
+    <!-- Configuración y nodos -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div class="panel p-5 space-y-5">
+        <div>
+          <h2 class="panel-title mb-3"><i data-lucide="weight" class="w-4 h-4 text-brand-600"></i> Capacidad del vehículo</h2>
+          <div class="flex items-center gap-3">
+            <input id="vehicleCapSlider" type="range" min="1000" max="50000" step="500" value="22000" class="w-full accent-brand-500 cursor-pointer" aria-label="Capacidad del vehículo" />
+            <input id="vehicleCapInput" type="number" min="1000" value="22000" class="w-24 text-right text-sm font-semibold border border-slate-200 rounded-lg px-2 py-1.5 focus:border-brand-500 focus:outline-none" aria-label="Capacidad en kg" />
+            <span class="text-xs text-slate-500">kg</span>
           </div>
+          <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
+            Vale para el único vehículo de cada almacén (<span id="vehicleCapValue" class="font-semibold text-slate-700">22000 kg</span>).
+            Si un almacén se llena, sus clientes pasan al siguiente almacén más cercano con espacio.
+          </p>
         </div>
 
-        <!-- Render Container for Route Result Cards -->
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4">
-          <div class="flex items-center justify-between mb-3 border-b border-slate-50 pb-2">
-            <h3 class="text-xs font-bold text-slate-700 font-heading flex items-center gap-1.5">
-              <i data-lucide="activity" class="w-4 h-4 text-brand-600"></i> Recorridos del Vehículo
-            </h3>
-            <button id="toggleResultsBtn" class="sm:hidden text-xs text-brand-600 font-semibold">Mostrar</button>
-          </div>
-          
-          <!-- Dynamic cards will render here -->
-          <div id="routesCards" class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-            <!-- Empty state visual -->
-            <div class="text-center py-8 text-slate-400 flex flex-col items-center justify-center gap-2">
-              <i data-lucide="map" class="w-8 h-8 text-slate-300"></i>
-              <p class="text-[11px] font-medium leading-tight">Pulsa "Recalcular" para generar y visualizar las rutas detalladas por depósito.</p>
+        <details class="data-panel">
+          <summary class="flex items-center justify-between cursor-pointer select-none text-sm font-semibold text-slate-700">
+            <span class="flex items-center gap-2"><i data-lucide="file-json" class="w-4 h-4 text-slate-400"></i> Datos e informes</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 chevron"></i>
+          </summary>
+          <div class="pt-3 space-y-2.5">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="downloadBtn" class="btn-soft"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> Informe TXT</button>
+              <button id="downloadJsonBtn" class="btn-soft"><i data-lucide="download" class="w-3.5 h-3.5"></i> data.json</button>
+            </div>
+            <p class="text-[11px] text-slate-500"><em>data.json</em> sirve para comprobar el resultado con <em>ejercicio.py</em>. También puedes pegar aquí un JSON y cargarlo:</p>
+            <textarea id="dataJson" rows="6" class="w-full rounded-lg border border-slate-200 p-2.5 text-[10px] font-mono bg-slate-50 focus:bg-white focus:border-brand-500 focus:outline-none" spellcheck="false" aria-label="Datos en JSON"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="copyJsonToClipboard()" class="btn-soft"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar</button>
+              <button id="loadJsonBtn" class="btn-dark"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Cargar JSON</button>
             </div>
           </div>
-          
-          <!-- Hidden compatible textarea format for old script copy, is accessible for compatibility -->
-          <pre id="resultsBox" class="hidden"></pre>
+        </details>
+      </div>
+
+      <div class="panel p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="panel-title"><i data-lucide="warehouse" class="w-4 h-4 text-slate-700"></i> Almacenes <span id="depot-badge-count" class="count-badge">0</span></h2>
+          <div class="flex items-center gap-1">
+            <button id="clearDepotsBtn" class="btn-ghost" title="Volver a los almacenes de ejemplo">Restaurar</button>
+            <button id="quickAddDepotBtn" class="btn-add"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar</button>
+          </div>
         </div>
+        <div id="depotsList" class="space-y-2 max-h-72 overflow-y-auto text-xs pr-1"></div>
+      </div>
 
-      </section>
-
-    </div>
-
-    <!-- Bottom Lists Section: Collapsible node managers -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-      <!-- Clients Node List -->
-      <section class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-        <h3 class="text-xs font-bold text-slate-700 font-heading mb-3 flex items-center justify-between">
-          <span class="flex items-center gap-1.5"><i data-lucide="users" class="w-4 h-4 text-brand-600"></i> Lista de Clientes</span>
-          <div class="flex items-center gap-2">
-            <span id="client-badge-count" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
-            <button id="quickAddClientBtn" class="bg-brand-50 hover:bg-brand-100 text-brand-700 p-1 px-2 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold" title="Añadir Nuevo Cliente">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Añadir
-            </button>
+      <div class="panel p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="panel-title"><i data-lucide="users" class="w-4 h-4 text-brand-600"></i> Clientes <span id="client-badge-count" class="count-badge">0</span></h2>
+          <div class="flex items-center gap-1">
+            <button id="clearClientsBtn" class="btn-ghost" title="Volver a los clientes de ejemplo">Restaurar</button>
+            <button id="quickAddClientBtn" class="btn-add"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar</button>
           </div>
-        </h3>
-        <div id="clientsList" class="space-y-2 max-h-56 overflow-y-auto text-xs pr-1"></div>
-      </section>
+        </div>
+        <div id="clientsList" class="space-y-2 max-h-72 overflow-y-auto text-xs pr-1"></div>
+      </div>
+    </section>
 
-      <!-- Depots Node List -->
-      <section class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
-        <h3 class="text-xs font-bold text-slate-700 font-heading mb-3 flex items-center justify-between">
-          <span class="flex items-center gap-1.5"><i data-lucide="home" class="w-4 h-4 text-indigo-600"></i> Lista de Almacenes</span>
-          <div class="flex items-center gap-2">
-            <span id="depot-badge-count" class="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
-            <button id="quickAddDepotBtn" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1 px-2 rounded-lg transition-colors flex items-center gap-1 text-[11px] font-semibold" title="Añadir Nuevo Almacén">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Añadir
-            </button>
-          </div>
-        </h3>
-        <div id="depotsList" class="space-y-2 max-h-56 overflow-y-auto text-xs pr-1"></div>
-      </section>
-    </div>
+    <!-- Cómo funciona -->
+    <details class="panel p-5 how-it-works">
+      <summary class="flex items-center justify-between cursor-pointer select-none">
+        <h2 class="panel-title"><i data-lucide="book-open" class="w-4 h-4 text-brand-600"></i> ¿Cómo se calculan las rutas?</h2>
+        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 chevron"></i>
+      </summary>
+      <ol class="grid sm:grid-cols-3 gap-4 mt-4 text-xs text-slate-600 leading-relaxed">
+        <li class="step"><span class="step-number">1</span><strong class="block text-slate-800 mb-1">Asignación con capacidad</strong>Cada cliente va al almacén más cercano que todavía tenga espacio. Si ninguno lo tiene, queda sin atender.</li>
+        <li class="step"><span class="step-number">2</span><strong class="block text-slate-800 mb-1">Vecino más cercano</strong>El vehículo de cada almacén visita siempre el cliente pendiente más cercano y luego regresa.</li>
+        <li class="step"><span class="step-number">3</span><strong class="block text-slate-800 mb-1">Mejora 2-opt</strong>Se invierten tramos de cada ruta mientras eso la acorte, eliminando los cruces. Arriba se ve cuánto se ahorró.</li>
+      </ol>
+      <p class="text-[11px] text-slate-500 mt-4">Distancias en línea recta sobre la Tierra (fórmula de Haversine). Los datos de ejemplo están en Chacao, Caracas. Cada cliente pide al menos 200 kg.</p>
+    </details>
   </main>
 
-  <!-- HTML Tooltip Element for Canvas Nodes -->
-  <div id="map-tooltip" class="absolute hidden z-50 bg-slate-900/95 text-white text-[11px] p-2.5 rounded-xl backdrop-blur-sm shadow-xl pointer-events-none border border-white/10 flex flex-col gap-1 min-w-[140px]"></div>
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 text-center text-[11px] text-slate-400">
+    Sneider Araque · Optimización de Sistemas y Funciones
+  </footer>
 
-  <!-- Modal Interactivo para Edición/Creación Rápida de Nodos -->
+  <!-- Tooltip de nodos del mapa -->
+  <div id="map-tooltip" class="absolute hidden z-50 bg-slate-900/95 text-white text-[11px] p-2.5 rounded-xl shadow-xl pointer-events-none flex flex-col gap-1 min-w-[140px]"></div>
+
+  <!-- Ventana para crear o editar un nodo -->
   <div id="editNodeModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100 transform transition-all">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
       <div class="flex justify-between items-center pb-3 border-b border-slate-100 mb-4">
-        <h3 id="modalTitle" class="text-sm font-bold text-slate-800 font-heading flex items-center gap-2">
-          <i data-lucide="edit-3" class="w-4 h-4 text-brand-600"></i> Editar Nodo
-        </h3>
-        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100">
+        <h3 id="modalTitle" class="text-sm font-bold text-slate-800 flex items-center gap-2">Editar nodo</h3>
+        <button id="closeModalBtn" type="button" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-100" aria-label="Cerrar">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -426,88 +199,57 @@
         <input type="hidden" id="modalIsDepot" value="false" />
 
         <div>
-          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nombre</label>
-          <input id="modalName" type="text" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" placeholder="Nombre del punto" required />
+          <label for="modalName" class="field-label">Nombre</label>
+          <input id="modalName" type="text" class="field" placeholder="Nombre del punto" required />
         </div>
 
-        <div id="modalDemandGroup" class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Demanda (kg)</label>
-            <input id="modalDemand" type="number" min="200" step="10" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" placeholder="200" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ventana E (min)</label>
-            <input id="modalE" type="number" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" value="0" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Ventana L (min)</label>
-            <input id="modalL" type="number" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" value="480" />
-          </div>
+        <div id="modalDemandGroup">
+          <label for="modalDemand" class="field-label">Demanda (kg, mínimo 200)</label>
+          <input id="modalDemand" type="number" min="200" step="10" class="field" placeholder="200" />
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Latitud</label>
-            <input id="modalLat" type="number" step="any" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" required />
+            <label for="modalLat" class="field-label">Latitud</label>
+            <input id="modalLat" type="number" step="any" class="field" required />
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Longitud</label>
-            <input id="modalLon" type="number" step="any" class="w-full text-xs border border-slate-200 rounded-xl p-2.5 focus:border-brand-500 focus:outline-none" required />
+            <label for="modalLon" class="field-label">Longitud</label>
+            <input id="modalLon" type="number" step="any" class="field" required />
           </div>
         </div>
+        <p class="text-[11px] text-slate-400">Consejo: también puedes hacer doble clic en el mapa para elegir la ubicación.</p>
 
         <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-          <button type="button" id="cancelModalBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
-            Cancelar
-          </button>
-          <button type="submit" id="saveModalBtn" class="px-4 py-2 text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 rounded-xl shadow-md shadow-brand-500/10 transition-colors">
-            Guardar Cambios
-          </button>
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Cancelar</button>
+          <button type="submit" id="saveModalBtn" class="px-4 py-2 text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 rounded-xl transition-colors">Guardar</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- Confirmación con el estilo de la página -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-100" role="alertdialog" aria-describedby="confirmMessage">
+      <p id="confirmMessage" class="text-sm text-slate-700"></p>
+      <div class="flex justify-end gap-2 pt-5">
+        <button type="button" id="confirmCancel" class="px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Cancelar</button>
+        <button type="button" id="confirmOk" class="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-xl transition-colors">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Aviso breve -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <script src="main.js"></script>
   <script>
-    // Local script helper for tabs toggling (prevent main.js bloating)
-    function switchTab(tabName) {
-      const configTab = document.getElementById('tab-config');
-      const nodosTab = document.getElementById('tab-nodos');
-      const guiaTab = document.getElementById('tab-guia');
-      const configBtn = document.getElementById('tab-config-btn');
-      const nodosBtn = document.getElementById('tab-nodos-btn');
-      const guiaBtn = document.getElementById('tab-guia-btn');
-
-      // Hide all
-      configTab.classList.add('hidden');
-      nodosTab.classList.add('hidden');
-      guiaTab.classList.add('hidden');
-
-      // Reset button styles
-      [configBtn, nodosBtn, guiaBtn].forEach(btn => {
-        btn.className = "flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-700 hover:bg-white/50";
-      });
-
-      // Show target & set button style
-      if(tabName === 'config') {
-        configTab.classList.remove('hidden');
-        configBtn.className = "flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-brand-700 bg-white shadow-sm";
-      } else if (tabName === 'nodos') {
-        nodosTab.classList.remove('hidden');
-        nodosBtn.className = "flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-brand-700 bg-white shadow-sm";
-      } else if (tabName === 'guia') {
-        guiaTab.classList.remove('hidden');
-        guiaBtn.className = "flex-1 py-2 px-3 text-xs font-semibold rounded-xl transition-all duration-200 flex items-center justify-center gap-1.5 text-brand-700 bg-white shadow-sm";
-      }
-    }
-    
-    // Copy JSON Utility
+    // Copiar el JSON de la caja de datos
     function copyJsonToClipboard() {
       const textarea = document.getElementById('dataJson');
-      textarea.select();
-      document.execCommand('copy');
-      alert('¡JSON copiado al portapapeles!');
+      navigator.clipboard.writeText(textarea.value)
+        .then(() => window.notify('JSON copiado al portapapeles'))
+        .catch(() => { textarea.select(); document.execCommand('copy'); window.notify('JSON copiado al portapapeles'); });
     }
   </script>
 </body>
