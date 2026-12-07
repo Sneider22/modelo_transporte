@@ -1,11 +1,23 @@
+<div align="center">
+
 # Planificador de Rutas CVRP (Farmatodo · Simulación)
 
-Herramienta para planificar rutas de reparto con **varios almacenes y vehículos de capacidad limitada** (CVRP, *Capacitated Vehicle Routing Problem*). Tiene dos partes que usan exactamente la misma heurística:
+Herramienta para planificar rutas de reparto con **varios almacenes y vehículos de capacidad limitada** (CVRP, *Capacitated Vehicle Routing Problem*).
+
+[![Ver sitio](https://img.shields.io/badge/Ver_sitio-modelo--transporte-3D5CE0?style=for-the-badge&logo=vercel&logoColor=white)](https://modelo-transporte.vercel.app)
+
+![HTML5](https://img.shields.io/badge/HTML5-0D233A?style=for-the-badge&logo=html5&logoColor=E34F26)
+![CSS3](https://img.shields.io/badge/CSS3-0D233A?style=for-the-badge&logo=css3&logoColor=1572B6)
+![JavaScript](https://img.shields.io/badge/JavaScript-0D233A?style=for-the-badge&logo=javascript&logoColor=F7DF1E)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0D233A?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8)
+![Python](https://img.shields.io/badge/Python_3-0D233A?style=for-the-badge&logo=python&logoColor=FFD43B)
+
+</div>
+
+El proyecto tiene dos partes que usan exactamente la misma heurística:
 
 - **Web** (`index.html`, `main.js`, `styles.css`, `tailwind.css`): mapa interactivo para agregar, editar y mover almacenes y clientes, calcular las rutas y verlas dibujadas.
 - **Python** (`ejercicio.py`): recalcula las rutas por su cuenta y comprueba que coincidan con las de la web.
-
-**[modelo-transporte.vercel.app](https://modelo-transporte.vercel.app)**
 
 ![Planificador](assets/captura.png)
 
@@ -96,4 +108,6 @@ modelo_transporte/
 
 ## Autor
 
-Sneider Araque · 9no semestre (Optimización de Sistemas y Funciones)
+Desarrollado por **Sneider Araque** · 9no semestre (Optimización de Sistemas y Funciones).
+
+[![GitHub](https://img.shields.io/badge/GitHub-Sneider22-0D233A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sneider22)
