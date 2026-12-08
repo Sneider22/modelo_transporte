@@ -4,13 +4,13 @@
 
 Herramienta para planificar rutas de reparto con **varios almacenes y vehículos de capacidad limitada** (CVRP, *Capacitated Vehicle Routing Problem*).
 
-[![Ver sitio](https://img.shields.io/badge/Ver_sitio-modelo--transporte-3D5CE0?style=for-the-badge&logo=vercel&logoColor=white)](https://modelo-transporte.vercel.app)
+[![Ver sitio](docs/badges/ver-sitio-modelo-transporte.svg)](https://modelo-transporte.vercel.app)
 
-![HTML5](https://img.shields.io/badge/HTML5-0D233A?style=for-the-badge&logo=html5&logoColor=E34F26)
-![CSS3](https://img.shields.io/badge/CSS3-0D233A?style=for-the-badge&logo=css3&logoColor=1572B6)
-![JavaScript](https://img.shields.io/badge/JavaScript-0D233A?style=for-the-badge&logo=javascript&logoColor=F7DF1E)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0D233A?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8)
-![Python](https://img.shields.io/badge/Python_3-0D233A?style=for-the-badge&logo=python&logoColor=FFD43B)
+![HTML5](docs/badges/html5.svg)
+![CSS3](docs/badges/css3.svg)
+![JavaScript](docs/badges/javascript.svg)
+![Tailwind CSS](docs/badges/tailwind-css.svg)
+![Python](docs/badges/python-3.svg)
 
 </div>
 
@@ -110,4 +110,4 @@ modelo_transporte/
 
 Desarrollado por **Sneider Araque** · 9no semestre (Optimización de Sistemas y Funciones).
 
-[![GitHub](https://img.shields.io/badge/GitHub-Sneider22-0D233A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Sneider22)
+[![GitHub](docs/badges/github-sneider22.svg)](https://github.com/Sneider22)
